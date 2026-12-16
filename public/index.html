@@ -1007,7 +1007,7 @@
         <aside class="col-card">
           <div class="col-head">
             <span class="col-title">Top Stipends</span>
-            <span class="pill pill-lime">Today</span>
+            <span id="podiumBadge" class="pill pill-lime">All Active</span>
           </div>
 
           <div id="podiumStage" class="podium"></div>
@@ -1531,7 +1531,11 @@
         document.getElementById("podiumList").innerHTML = `<div class="boxed-row"><div class="skel" style="width:100%; height:18px;"></div></div>`.repeat(3);
         return;
       }
-      const top3 = [...allItems].sort((a, b) => parseStipend(b.stipend) - parseStipend(a.stipend)).slice(0, 3);
+      const newLive = allItems.filter((i) => !i.is_initial_seed);
+      const podiumSource = newLive.length >= 3 ? newLive : allItems;
+      const podiumBadge = document.getElementById("podiumBadge");
+      if (podiumBadge) podiumBadge.textContent = newLive.length >= 3 ? "New Today" : "All Active";
+      const top3 = [...podiumSource].sort((a, b) => parseStipend(b.stipend) - parseStipend(a.stipend)).slice(0, 3);
       const podiumStage = document.getElementById("podiumStage");
       const podiumList = document.getElementById("podiumList");
 
