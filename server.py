@@ -59,14 +59,11 @@ PORT = int(os.environ.get("PORT", "8080"))
 POLL_INTERVAL_SECONDS = max(15, int(os.environ.get("POLL_INTERVAL_SECONDS", "30")))
 VAPID_CLAIMS_SUB = os.environ.get("VAPID_CLAIMS_SUB", "mailto:admin@vtu-stipend-tracker.local")
 
-LIST_API_STIPEND = (
+LIST_API_TEMPLATE = (
     "https://vtuapi.internyet.in/api/v2/internships"
-    "?page={page}&internship_type=Stipend&sort_by=latest"
+    "?page={page}&internship_type={itype}&sort_by=latest"
 )
-LIST_API_FREE = (
-    "https://vtuapi.internyet.in/api/v2/internships"
-    "?page={page}&internship_type=Free&sort_by=latest"
-)
+INTERNSHIP_TYPES = ("Stipend", "Free", "Paid", "Paid & Stipend")
 DETAIL_API_BASE = "https://vtuapi.internyet.in/api/v2/internships/"
 
 REQUEST_HEADERS = {
@@ -263,15 +260,17 @@ def enrich_detail(slug: str) -> dict[str, Any] | None:
 
 
 def backfill_all_pages() -> dict[str, Any]:
-    """Fetch all pages of Stipend and Free internships into DB as existing baseline."""
+    """Fetch all pages of Stipend, Free, Paid, and Paid & Stipend into DB as existing baseline."""
     now = utc_now_iso()
     total_saved = 0
-    for kind, tmpl in [("Stipend", LIST_API_STIPEND), ("Free", LIST_API_FREE)]:
+    for kind in INTERNSHIP_TYPES:
+        encoded_kind = urllib.parse.quote(kind)
         page = 1
         last_page = 1
         while page <= last_page and page <= 30:
             try:
-                payload = fetch_json(tmpl.format(page=page), timeout=15)
+                url = LIST_API_TEMPLATE.format(page=page, itype=encoded_kind)
+                payload = fetch_json(url, timeout=15)
                 listings = payload.get("data") or []
                 pagination = (payload.get("meta") or {}).get("pagination") or {}
                 last_page = int(pagination.get("last_page") or 1)
@@ -282,11 +281,11 @@ def backfill_all_pages() -> dict[str, Any]:
                     with _poll_meta_lock:
                         _poll_meta["total_remote"] = pagination.get("total", len(listings))
                 page += 1
-                time.sleep(0.25)
+                time.sleep(0.2)
             except Exception as exc:
-                print(f"[warn] Backfill {kind} page {page} failed: {exc}")
+                print(f"[warn] Backfill {kind} page {page} failed: {exc}", flush=True)
                 break
-    print(f"[info] Full backfill complete: processed {total_saved} listings (Stipend + Free)")
+    print(f"[info] Full backfill complete: processed {total_saved} listings", flush=True)
     return {"ok": True, "processed": total_saved}
 
 
@@ -295,8 +294,9 @@ def poll_once() -> dict[str, Any]:
     try:
         all_new: list[dict[str, Any]] = []
         total_remote = 0
-        for kind, tmpl in [("Stipend", LIST_API_STIPEND), ("Free", LIST_API_FREE)]:
-            payload = fetch_json(tmpl.format(page=1), timeout=15)
+        for kind in INTERNSHIP_TYPES:
+            encoded_kind = urllib.parse.quote(kind)
+            payload = fetch_json(LIST_API_TEMPLATE.format(page=1, itype=encoded_kind), timeout=15)
             listings = payload.get("data") or []
             pagination = (payload.get("meta") or {}).get("pagination") or {}
             if kind == "Stipend":
@@ -659,8 +659,9 @@ def _startup_sync_and_poll() -> None:
     try:
         _db_backend = db.init_schema()
         print(f"Database: {_db_backend} | Redis: {bool(db.get_redis())} | SMS: {auth.SMS_PROVIDER}", flush=True)
+        # Backfill existing Stipend, Free, Paid, Paid & Stipend first so existing items stay marked as baseline
+        backfill_all_pages()
         poll_once()
-        threading.Thread(target=backfill_all_pages, daemon=True).start()
         poller_loop()
     except Exception as exc:
         print(f"[error] Background worker failed: {exc}", flush=True)
