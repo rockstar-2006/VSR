@@ -1532,10 +1532,11 @@
         document.getElementById("podiumList").innerHTML = `<div class="boxed-row"><div class="skel" style="width:100%; height:18px;"></div></div>`.repeat(3);
         return;
       }
-      const newLive = allItems.filter((i) => !i.is_initial_seed);
-      const podiumSource = newLive.length >= 3 ? newLive : allItems;
+      const newLive = allItems.filter((i) => !i.is_initial_seed && i.type === "Stipend" && !i.company?.is_under_scrutiny);
+      const stipendOnly = allItems.filter((i) => i.type === "Stipend" && !i.company?.is_under_scrutiny);
+      const podiumSource = newLive.length >= 3 ? newLive : stipendOnly;
       const podiumBadge = document.getElementById("podiumBadge");
-      if (podiumBadge) podiumBadge.textContent = newLive.length >= 3 ? "New Today" : "All Active";
+      if (podiumBadge) podiumBadge.textContent = newLive.length >= 3 ? "New Today" : "Stipend Only";
       const top3 = [...podiumSource].sort((a, b) => parseStipend(b.stipend) - parseStipend(a.stipend)).slice(0, 3);
       const podiumStage = document.getElementById("podiumStage");
       const podiumList = document.getElementById("podiumList");
@@ -1745,7 +1746,10 @@
       const isApplied = appliedSet.has(item.id);
       const closed = item.detail_cache?.is_closed_or_removed === true;
       const stipendNum = parseStipend(item.stipend);
-      const stipend = stipendNum > 0 ? `₹${stipendNum.toLocaleString("en-IN")}/mo` : "N/A";
+      const feeNum = parseStipend(item.fee);
+      const stipend = item.type === "Paid" && feeNum > 0
+        ? `Fee ₹${feeNum.toLocaleString("en-IN")}`
+        : stipendNum > 0 ? `₹${stipendNum.toLocaleString("en-IN")}/mo` : (item.type || "N/A");
       const vacancy = item.total_positions != null ? item.total_positions : "Not specified";
       const city = item.city?.name || "Any / Remote";
 
@@ -2028,7 +2032,9 @@
         document.getElementById("kpiTotal").textContent = data.total_remote ?? allItems.length;
         const freshCount = allItems.filter((i) => !i.is_initial_seed).length;
         document.getElementById("kpiFresh").textContent = freshCount;
-        const maxStipend = allItems.reduce((m, i) => Math.max(m, parseStipend(i.stipend)), 0);
+        const maxStipend = allItems
+          .filter((i) => i.type === "Stipend" && !i.company?.is_under_scrutiny)
+          .reduce((m, i) => Math.max(m, parseStipend(i.stipend)), 0);
         document.getElementById("kpiMax").textContent = maxStipend > 0 ? `₹${maxStipend.toLocaleString("en-IN")}` : "--";
 
         renderAll();
