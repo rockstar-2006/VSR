@@ -1,0 +1,2263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#D7FF00" />
+  <title>VSR — VTU Stipend Radar</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/Draggable.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #F7F7F5;
+      --paper: #FFFFFF;
+      --ink: #111111;
+      --muted: #52525B;
+      --lime: #D7FF00;
+      --lavender: #C4B5FD;
+      --peach: #FDBA74;
+      --yellow: #FDE047;
+      --mint: #86EFAC;
+      --coral: #FCA5A5;
+      --b: 2px solid #111111;
+      --shadow: 4px 4px 0px #111111;
+      --shadow-sm: 2px 2px 0px #111111;
+      --r: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      padding-bottom: 80px;
+      overflow-x: hidden;
+    }
+
+    .mono { font-family: "Space Mono", monospace; }
+    .hidden { display: none !important; }
+
+    /* Clean Neo-Brutalist Surfaces (sharp 8-10px corners, 2px borders) */
+    .box {
+      background: var(--paper);
+      border: var(--b);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+    }
+
+    .btn {
+      appearance: none;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.84rem;
+      color: var(--ink);
+      background: var(--paper);
+      border: var(--b);
+      border-radius: 8px;
+      padding: 8px 14px;
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.12s ease;
+    }
+    .btn:hover { transform: translate(-1px, -1px); box-shadow: var(--shadow); }
+    .btn:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ink); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn-lime { background: var(--lime); }
+    .btn-lavender { background: var(--lavender); }
+    .btn-peach { background: var(--peach); }
+    .btn-yellow { background: var(--yellow); }
+
+    /* Top Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: var(--paper);
+      border-bottom: var(--b);
+    }
+    .topbar-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-mark {
+      width: 36px;
+      height: 36px;
+      border: var(--b);
+      border-radius: 8px;
+      background: var(--lime);
+      box-shadow: var(--shadow-sm);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 1rem;
+    }
+    .brand h1 { font-size: 1.05rem; font-weight: 800; letter-spacing: -0.02em; }
+    .brand-sub { font-size: 0.74rem; color: var(--muted); font-weight: 600; }
+
+    /* Segmented Tabs (Exact style of Leaderboard "Today | Last 7 days | Last 30 days") */
+    .seg-tabs {
+      display: flex;
+      border: var(--b);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      background: var(--paper);
+    }
+    .seg-btn {
+      border: none;
+      border-right: var(--b);
+      background: var(--paper);
+      padding: 8px 16px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      color: var(--ink);
+    }
+    .seg-btn:last-child { border-right: none; }
+    .seg-btn.active { background: var(--lime); }
+    @media (max-width: 820px) { .seg-tabs { display: none; } }
+
+    .top-actions { display: flex; gap: 8px; align-items: center; }
+
+    /* Container */
+    .container { max-width: 1180px; margin: 0 auto; padding: 20px; }
+
+    /* Clean Compact Telemetry Strip */
+    .telemetry {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border: var(--b);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+      background: var(--paper);
+      overflow: hidden;
+      margin-bottom: 22px;
+    }
+    @media (max-width: 720px) {
+      .telemetry { grid-template-columns: repeat(2, 1fr); }
+    }
+    .tele-cell {
+      padding: 12px 16px;
+      border-right: var(--b);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .tele-cell:last-child { border-right: none; }
+    @media (max-width: 720px) {
+      .tele-cell { border-bottom: var(--b); }
+      .tele-cell:nth-child(2n) { border-right: none; }
+      .tele-cell:nth-last-child(-n+2) { border-bottom: none; }
+    }
+    .tele-k { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .tele-v { font-size: 1.25rem; font-weight: 800; }
+
+    /* 3-Column Equal-Height Aligned Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: 310px 1fr 310px;
+      gap: 20px;
+      align-items: stretch;
+    }
+    @media (max-width: 1060px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        max-width: 440px;
+        margin: 0 auto;
+      }
+    }
+
+    .col-card {
+      background: var(--paper);
+      border: var(--b);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .col-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 10px;
+      border-bottom: var(--b);
+    }
+    .col-title { font-size: 1rem; font-weight: 800; letter-spacing: -0.01em; }
+
+    /* Podium (Clean 2nd / 1st / 3rd bars matching Reference Image) */
+    .podium {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      align-items: end;
+      gap: 8px;
+      height: 155px;
+      padding: 10px 6px 0;
+    }
+    .pod-bar {
+      border: var(--b);
+      border-radius: 6px 6px 0 0;
+      padding: 8px 4px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: transform 0.14s;
+    }
+    .pod-bar:hover { transform: translateY(-3px); }
+    .pod-1 { height: 132px; background: var(--yellow); }
+    .pod-2 { height: 102px; background: var(--lavender); }
+    .pod-3 { height: 82px; background: var(--peach); }
+    .pod-rank { font-weight: 800; font-size: 0.85rem; }
+    .pod-xp {
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: var(--paper);
+      border: 1.5px solid var(--ink);
+      border-radius: 4px;
+      padding: 2px 4px;
+    }
+
+    /* Boxed Rows (Exact Reference Image Right & Left List Style) */
+    .boxed-list {
+      border: var(--b);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .boxed-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-bottom: var(--b);
+      background: var(--paper);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+    .boxed-row:last-child { border-bottom: none; }
+    .boxed-row.clickable { cursor: pointer; }
+    .boxed-row.clickable:hover { background: var(--bg); }
+    .boxed-sub { font-size: 0.72rem; color: var(--muted); font-weight: 600; }
+
+    /* Center Swipe Deck */
+    .center-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .deck-stage {
+      position: relative;
+      width: 100%;
+      height: 410px;
+    }
+    .swipe-card {
+      position: absolute;
+      inset: 0;
+      background: var(--paper);
+      border: var(--b);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+    }
+    .swipe-card:active { cursor: grabbing; }
+    .swipe-card.back-1 {
+      transform: translate(6px, 8px);
+      background: var(--yellow);
+      z-index: 1;
+      pointer-events: none;
+    }
+    .swipe-card.back-2 {
+      transform: translate(12px, 16px);
+      background: var(--lavender);
+      z-index: 0;
+      pointer-events: none;
+    }
+    .swipe-card.front { z-index: 3; }
+
+    .stamp {
+      position: absolute;
+      top: 18px;
+      padding: 4px 12px;
+      border: 2.5px solid var(--ink);
+      border-radius: 6px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      letter-spacing: 0.06em;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .stamp-save { right: 18px; background: var(--lime); transform: rotate(8deg); }
+    .stamp-skip { left: 18px; background: var(--peach); transform: rotate(-8deg); }
+
+    .company-row { display: flex; align-items: center; gap: 12px; }
+    .company-logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 8px;
+      border: var(--b);
+      object-fit: cover;
+      background: var(--lime);
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 0.95rem;
+    }
+
+    .spec-table {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border: var(--b);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+    .spec-cell {
+      padding: 9px 11px;
+      border-right: var(--b);
+      border-bottom: var(--b);
+    }
+    .spec-cell:nth-child(2n) { border-right: none; }
+    .spec-cell:nth-last-child(-n+2) { border-bottom: none; }
+    .spec-k { font-size: 0.66rem; font-weight: 700; text-transform: uppercase; color: var(--muted); display: block; }
+    .spec-v { font-size: 0.84rem; font-weight: 700; }
+
+    .deck-controls {
+      display: grid;
+      grid-template-columns: 54px 1fr 1fr 78px;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    /* Editorial Illustration Box (Inline crisp SVG matching Image 2!) */
+    .art-frame {
+      border: var(--b);
+      border-radius: 8px;
+      background: var(--bg);
+      padding: 10px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* Toggle Switch (Exact match to Image 2 Profile -> Notifications) */
+    .toggle-switch {
+      width: 46px;
+      height: 24px;
+      border: var(--b);
+      background: var(--paper);
+      position: relative;
+      cursor: pointer;
+      padding: 2px;
+      display: flex;
+      align-items: center;
+    }
+    .toggle-knob {
+      width: 16px;
+      height: 16px;
+      background: var(--ink);
+      transition: transform 0.15s ease;
+    }
+    .toggle-switch.on { background: var(--lime); }
+    .toggle-switch.on .toggle-knob { transform: translateX(22px); }
+
+    /* Pills */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border: 1.5px solid var(--ink);
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .pill-lime { background: var(--lime); }
+    .pill-lavender { background: var(--lavender); }
+    .pill-yellow { background: var(--yellow); }
+    .pill-peach { background: var(--peach); }
+    .pill-coral { background: var(--coral); }
+    .pill-white { background: var(--bg); }
+
+    /* Feed View */
+    .toolbar { padding: 14px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .toolbar-row { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
+    @media (max-width: 720px) { .toolbar-row { grid-template-columns: 1fr; } }
+    .nb-input, .nb-select {
+      width: 100%;
+      padding: 9px 12px;
+      border: var(--b);
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 0.86rem;
+      font-weight: 600;
+      outline: none;
+    }
+    .chips-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      padding: 5px 12px;
+      border: var(--b);
+      border-radius: 6px;
+      background: var(--paper);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .chip.active { background: var(--lime); box-shadow: var(--shadow-sm); }
+
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+    .job-card {
+      background: var(--paper);
+      border: var(--b);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .job-card.is-fresh { background: #FAFFE6; }
+    .job-card.is-applied { opacity: 0.72; }
+
+    /* Bottom Mobile Nav */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 45;
+      background: var(--paper);
+      border-top: var(--b);
+      display: none;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px;
+      gap: 6px;
+    }
+    @media (max-width: 820px) { .bottom-nav { display: grid; } }
+    .bnav-btn {
+      border: 2px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      padding: 6px 4px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.72rem;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .bnav-btn.active { background: var(--lime); border-color: var(--ink); }
+
+    /* Onboarding */
+    .onboard-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      background: linear-gradient(135deg, var(--lime) 0%, var(--lime) 48%, var(--lavender) 48%, var(--lavender) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      overflow-y: auto;
+    }
+    .onboard-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--paper);
+      border: 2.5px solid var(--ink);
+      border-radius: 16px;
+      box-shadow: 8px 8px 0 var(--ink);
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .highlight-block {
+      display: inline-block;
+      background: var(--lavender);
+      border: 2px solid var(--ink);
+      padding: 0 8px;
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+    .step-dots { display: flex; gap: 6px; justify-content: center; }
+    .step-dot { width: 26px; height: 7px; border-radius: 4px; border: 2px solid var(--ink); background: var(--bg); }
+    .step-dot.active { background: var(--lime); width: 40px; }
+
+    /* Landing + Walkthrough + OTP Gate */
+    .landing-gate {
+      min-height: 100vh;
+      background: linear-gradient(125deg, var(--lime) 0%, var(--lime) 46%, var(--lavender) 46%, var(--lavender) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 18px;
+    }
+    .landing-shell {
+      width: 100%;
+      max-width: 1020px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.95fr;
+      gap: 24px;
+      align-items: stretch;
+    }
+    @media (max-width: 860px) {
+      .landing-shell { grid-template-columns: 1fr; max-width: 440px; }
+    }
+    .landing-left {
+      background: var(--paper);
+      border: 2.5px solid var(--ink);
+      border-radius: 16px;
+      box-shadow: 8px 8px 0 var(--ink);
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+    .landing-right {
+      background: var(--paper);
+      border: 2.5px solid var(--ink);
+      border-radius: 16px;
+      box-shadow: 8px 8px 0 var(--ink);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .auth-banner {
+      background: var(--yellow);
+      border-bottom: 2.5px solid var(--ink);
+      padding: 16px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .auth-body {
+      padding: 24px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+      justify-content: center;
+    }
+    .phone-wrap {
+      display: flex;
+      border: var(--b);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--bg);
+    }
+    .phone-prefix {
+      padding: 11px 12px;
+      background: var(--lime);
+      border-right: var(--b);
+      font-weight: 800;
+      font-size: 0.92rem;
+    }
+    .phone-wrap input {
+      border: none;
+      background: transparent;
+      padding: 11px 12px;
+      font-family: "Space Mono", monospace;
+      font-size: 0.98rem;
+      font-weight: 700;
+      width: 100%;
+      outline: none;
+    }
+    .otp-boxes {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 8px;
+    }
+    .otp-digit {
+      width: 100%;
+      height: 48px;
+      text-align: center;
+      font-family: "Space Mono", monospace;
+      font-size: 1.25rem;
+      font-weight: 700;
+      border: var(--b);
+      border-radius: 8px;
+      background: var(--bg);
+      outline: none;
+    }
+    .otp-digit:focus { background: var(--lime); box-shadow: var(--shadow-sm); }
+    .walk-card {
+      border: var(--b);
+      border-radius: 10px;
+      background: var(--bg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .walk-tabs { display: flex; gap: 6px; }
+    .walk-tab {
+      flex: 1;
+      padding: 7px 8px;
+      border: var(--b);
+      border-radius: 6px;
+      background: var(--paper);
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 0.76rem;
+      cursor: pointer;
+    }
+    .walk-tab.active { background: var(--lime); box-shadow: var(--shadow-sm); }
+
+    /* Modal & Toast */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 70;
+      background: rgba(17, 17, 17, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      max-height: 86vh;
+      overflow-y: auto;
+      background: var(--paper);
+      border: 2.5px solid var(--ink);
+      border-radius: 14px;
+      box-shadow: 8px 8px 0 var(--ink);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .toast-wrap { position: fixed; bottom: 80px; right: 18px; z-index: 90; display: flex; flex-direction: column; gap: 8px; }
+    .toast { background: var(--yellow); border: var(--b); box-shadow: var(--shadow); padding: 9px 14px; border-radius: 8px; font-weight: 700; font-size: 0.82rem; }
+  </style>
+</head>
+<body>
+  <!-- Onboarding Flow -->
+  <section id="onboardOverlay" class="onboard-overlay hidden">
+    <div id="onboardCard" class="onboard-card">
+      <div class="step-dots">
+        <span class="step-dot active" data-step="1"></span>
+        <span class="step-dot" data-step="2"></span>
+        <span class="step-dot" data-step="3"></span>
+      </div>
+
+      <div id="obStep1" class="ob-step">
+        <div class="art-frame ob-float" style="margin-bottom:12px;">
+          <!-- Crisp Editorial SVG Illustration matching Reference Image 2 -->
+          <svg width="220" height="140" viewBox="0 0 220 140" fill="none">
+            <path d="M22 40 C36 22, 54 32, 46 48" stroke="#111" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="56" cy="24" r="5" fill="#D7FF00" stroke="#111" stroke-width="2"/>
+            <rect x="44" y="42" width="52" height="52" rx="8" fill="#D7FF00" stroke="#111" stroke-width="2.2"/>
+            <circle cx="118" cy="64" r="34" fill="#FDBA74" stroke="#111" stroke-width="2.2"/>
+            <polygon points="148,22 184,80 112,80" fill="#C4B5FD" stroke="#111" stroke-width="2.2" stroke-linejoin="round"/>
+            <rect x="78" y="88" width="84" height="32" rx="6" fill="#FDE047" stroke="#111" stroke-width="2.2"/>
+            <path d="M92 104 H148" stroke="#111" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M180 96 L186 104 L196 102 L188 110 L192 118 L182 114 L174 120 L176 110 L168 104 L178 103 Z" fill="#D7FF00" stroke="#111" stroke-width="1.8"/>
+          </svg>
+        </div>
+        <h2 style="font-size: 1.65rem; line-height: 1.15; font-weight: 800;">
+          Grow Beyond<br />
+          Slow <span class="highlight-block">Applications</span>
+        </h2>
+        <p style="margin-top: 8px; color: var(--muted); font-size: 0.88rem;">
+          VTU InternYet hides applicant counts until you submit. Spot new <strong>Stipend</strong> internships in seconds and apply before capacity fills.
+        </p>
+        <button id="obNext1" class="btn btn-lime" style="width:100%; margin-top:14px; padding:11px;">
+          Start Now!
+        </button>
+      </div>
+
+      <div id="obStep2" class="ob-step hidden">
+        <h2 style="font-size: 1.4rem; font-weight: 800;">Complete Your <span class="highlight-block" style="background: var(--yellow);">Profile</span></h2>
+        <p style="color: var(--muted); font-size: 0.84rem; margin-top:4px;">Add your VTU details before entering the Stipend Radar.</p>
+        <div style="margin-top: 12px; display:flex; flex-direction:column; gap:10px;">
+          <input id="obName" class="nb-input" type="text" placeholder="Full Name *" required />
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <input id="obUsn" class="nb-input" type="text" placeholder="VTU USN (e.g. 1RV22CS001)" />
+            <input id="obBranch" class="nb-input" type="text" placeholder="Branch (e.g. CSE)" />
+          </div>
+          <label style="font-weight:700; font-size:0.8rem;">Work Mode</label>
+          <div id="obModeChips" class="chips">
+            <button type="button" class="chip active" data-ob-mode="ALL">All</button>
+            <button type="button" class="chip" data-ob-mode="Remote">Remote</button>
+            <button type="button" class="chip" data-ob-mode="Hybrid">Hybrid</button>
+            <button type="button" class="chip" data-ob-mode="Onsite">Onsite</button>
+          </div>
+          <label style="font-weight:700; font-size:0.8rem; margin-top:4px;">Minimum Stipend</label>
+          <select id="obStipend" class="nb-select">
+            <option value="0">Any Stipend</option>
+            <option value="5000">₹5,000+ / mo</option>
+            <option value="10000">₹10,000+ / mo</option>
+          </select>
+        </div>
+        <div style="display:flex; gap:10px; margin-top:16px;">
+          <button id="obBack2" class="btn" style="flex:1;">Back</button>
+          <button id="obNext2" class="btn btn-lime" style="flex:2;">Save &amp; Next →</button>
+        </div>
+      </div>
+
+      <div id="obStep3" class="ob-step hidden">
+        <h2 style="font-size: 1.4rem; font-weight: 800;">Enable <span class="highlight-block" style="background: var(--peach);">Push Alerts</span></h2>
+        <p style="color: var(--muted); font-size: 0.84rem; margin-top:6px;">
+          Get notified on your device the moment a new Stipend internship goes live—even when this tab is closed.
+        </p>
+        <div class="boxed-list" style="margin-top:12px;">
+          <div class="boxed-row">
+            <span>🔔 Background Web Push</span>
+            <button id="obEnablePush" class="btn btn-lavender" style="padding:5px 12px; font-size:0.78rem;">Enable</button>
+          </div>
+        </div>
+        <div style="display:flex; gap:10px; margin-top:16px;">
+          <button id="obBack3" class="btn" style="flex:1;">Back</button>
+          <button id="obFinish" class="btn btn-lime" style="flex:2;">Launch Radar →</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Landing Page + Walkthrough + Phone/OTP Login Gate -->
+  <section id="landingGate" class="landing-gate">
+    <div class="landing-shell">
+      <!-- Left: Brand + Interactive Walkthrough -->
+      <div class="landing-left">
+        <div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div class="brand-mark">VSR</div>
+              <span style="font-weight:800; font-size:1.1rem;">VSR • VTU Stipend Radar</span>
+            </div>
+            <span class="pill pill-lime">LIVE 24/7</span>
+          </div>
+          <h1 style="font-size: 2.15rem; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em;">
+            Spot New Stipends.<br />
+            Beat the <span class="highlight-block">Capacity</span>
+          </h1>
+          <p style="margin-top: 10px; color: var(--muted); font-size: 0.92rem; font-weight: 500;">
+            VTU InternYet hides applicant counts until you submit. Sign in to unlock live 30-second drop alerts, swipeable cards, and synced bookmarks.
+          </p>
+        </div>
+
+        <div class="walk-card">
+          <div class="walk-tabs">
+            <button type="button" class="walk-tab active" data-walk="1">1. Live Radar</button>
+            <button type="button" class="walk-tab" data-walk="2">2. Swipe Deck</button>
+            <button type="button" class="walk-tab" data-walk="3">3. Push Alerts</button>
+          </div>
+          <div id="walkSlide1" class="walk-slide">
+            <div style="font-weight:800; font-size:0.98rem;">⚡ 30-Second Stipend Scanner</div>
+            <p style="font-size:0.84rem; color:var(--muted); margin-top:4px;">We monitor VTU InternYet's Stipend + Latest feed and record the exact <strong>Spotted Time</strong> so you apply while slots are still open.</p>
+          </div>
+          <div id="walkSlide2" class="walk-slide hidden">
+            <div style="font-weight:800; font-size:0.98rem;">🃏 Swipe Right to Save, Left to Skip</div>
+            <p style="font-size:0.84rem; color:var(--muted); margin-top:4px;">Review stipends, duration, and live closed/open status in a fast card stack, plus a Top Stipends podium.</p>
+          </div>
+          <div id="walkSlide3" class="walk-slide hidden">
+            <div style="font-weight:800; font-size:0.98rem;">🔔 Background Web Push PWA</div>
+            <p style="font-size:0.84rem; color:var(--muted); margin-top:4px;">Install on Android, iPhone, or Desktop and get native push notifications even when your browser is closed.</p>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;">
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            <span class="pill pill-white">✓ Stipend &amp; Free</span>
+            <span class="pill pill-lavender">✓ Auto-Synced</span>
+          </div>
+          <button id="landingInstallBtn" type="button" class="btn btn-yellow" style="padding:7px 12px; font-size:0.78rem;">
+            📲 Download App (PWA)
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Unique Phone + 6-Digit OTP + CAPTCHA Card -->
+      <div class="landing-right">
+        <div class="auth-banner">
+          <div>
+            <div style="font-weight:800; font-size:1.05rem;">Student Sign In</div>
+            <div style="font-size:0.76rem; font-weight:600;">Phone + OTP Verification</div>
+          </div>
+          <span class="pill pill-white">🔒 Secure</span>
+        </div>
+
+        <div class="auth-body">
+          <div id="authStep1" style="display:flex; flex-direction:column; gap:12px;">
+            <label style="font-weight:700; font-size:0.82rem;">Mobile Number</label>
+            <div class="phone-wrap">
+              <span class="phone-prefix">+91</span>
+              <input id="authPhone" type="tel" maxlength="15" placeholder="9876543210" autocomplete="tel" />
+            </div>
+
+            <div id="turnstileBox" style="min-height: 22px;"></div>
+
+            <button id="sendOtpBtn" class="btn btn-lime" style="width:100%; padding:12px; font-size:0.92rem;">
+              Send 6-Digit OTP →
+            </button>
+            <button id="trialBtn" type="button" class="btn btn-lavender" style="width:100%; padding:10px; font-size:0.86rem;">
+              ✨ Try Free Trial (Guest Preview) →
+            </button>
+            <div style="font-size:0.75rem; color:var(--muted); text-align:center; font-weight:600;">
+              New here? Your student profile is created automatically after OTP verification.
+            </div>
+          </div>
+
+          <div id="authStep2" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+            <div id="otpSentMsg" class="pill pill-lime" style="justify-content:center; padding:6px 10px;"></div>
+            <div id="otpTicket" class="hidden" style="border:2px dashed #111; border-radius:10px; background:var(--yellow); padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+              <div>
+                <div style="font-size:0.68rem; font-weight:700; text-transform:uppercase;">Your Instant Code</div>
+                <div id="otpTicketCode" class="mono" style="font-size:1.35rem; font-weight:700; letter-spacing:0.18em;"></div>
+              </div>
+              <button type="button" id="autoFillOtpBtn" class="btn btn-lime" style="padding:6px 10px; font-size:0.76rem;">Auto-Fill ⚡</button>
+            </div>
+            <label style="font-weight:700; font-size:0.82rem;">Enter 6-Digit OTP</label>
+            <div id="otpStage" style="position:relative; min-height:140px; display:flex; align-items:center; justify-content:center;">
+              <div id="otpBoxes" class="otp-boxes" style="width:100%; transform-origin:center center;">
+                <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" />
+                <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" />
+                <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" />
+                <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" />
+                <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" />
+                <input class="otp-digit" type="text" inputmode="numeric" maxlength="1" />
+              </div>
+              <div id="otpVerifiedPill" class="hidden" style="position:absolute; padding:12px 24px; background:var(--lime); border:2.5px solid #111; border-radius:12px; box-shadow:4px 4px 0 #111; font-weight:800; font-size:1.05rem; letter-spacing:0.04em;">
+                ✓ VERIFIED!
+              </div>
+            </div>
+            <button id="verifyOtpBtn" class="btn btn-lime" style="width:100%; padding:12px; font-size:0.92rem;">
+              Verify &amp; Enter Radar →
+            </button>
+            <button id="otpBackBtn" class="btn" style="width:100%;">← Change Mobile Number</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Sticky Topbar (Hidden until authenticated) -->
+  <header id="appTopbar" class="topbar hidden">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">VSR</div>
+        <div>
+          <h1>VSR — VTU Stipend Radar</h1>
+          <div id="pollSub" class="brand-sub">Syncing...</div>
+        </div>
+      </div>
+
+      <nav class="seg-tabs">
+        <button class="seg-btn active" data-view="swipe">Swipe Deck</button>
+        <button class="seg-btn" data-view="feed">All Feed</button>
+        <button class="seg-btn" data-view="saved">Saved</button>
+        <button class="seg-btn" data-view="settings">Settings</button>
+      </nav>
+
+      <div class="top-actions">
+        <button id="authBtn" class="btn btn-yellow">Sign In</button>
+        <button id="logoutBtn" class="btn btn-peach hidden">Logout</button>
+        <button id="installBtn" class="btn btn-lavender hidden">Install</button>
+        <button id="refreshBtn" class="btn btn-lime">Refresh</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="appMain" class="container hidden">
+    <!-- Clean Single-Row Telemetry Bar -->
+    <section class="telemetry">
+      <div class="tele-cell" style="background: var(--lime);">
+        <span class="tele-k">Active Stipend</span>
+        <span id="kpiTotal" class="tele-v mono">--</span>
+      </div>
+      <div class="tele-cell">
+        <span class="tele-k">Fresh (&lt; 1 hr)</span>
+        <span id="kpiFresh" class="tele-v mono">0</span>
+      </div>
+      <div class="tele-cell">
+        <span class="tele-k">Top Stipend</span>
+        <span id="kpiMax" class="tele-v mono">--</span>
+      </div>
+      <div class="tele-cell">
+        <span class="tele-k">Next Check</span>
+        <span id="kpiCountdown" class="tele-v mono">--s</span>
+      </div>
+    </section>
+
+    <!-- VIEW 1: ALIGNED 3-COLUMN WORKSPACE -->
+    <section id="view-swipe" class="view-pane">
+      <div class="workspace">
+        <!-- Left: Top Stipends Leaderboard (Matches Reference Image Left Screen) -->
+        <aside class="col-card">
+          <div class="col-head">
+            <span class="col-title">Top Stipends</span>
+            <span class="pill pill-lime">Today</span>
+          </div>
+
+          <div id="podiumStage" class="podium"></div>
+          <div id="podiumList" class="boxed-list"></div>
+        </aside>
+
+        <!-- Center: Swipe Deck -->
+        <div class="center-col">
+          <div id="deckStage" class="deck-stage"></div>
+          <div class="deck-controls">
+            <button id="btnUndo" class="btn" title="Undo">↺</button>
+            <button id="btnSkip" class="btn btn-peach">✕ Skip</button>
+            <button id="btnSave" class="btn btn-lime">★ Save</button>
+            <button id="btnResetDeck" class="btn btn-lavender">Reset</button>
+          </div>
+        </div>
+
+        <!-- Right: Editorial Illustration + Push Control + Saved (Matches Reference Image Right Screen) -->
+        <aside class="col-card">
+          <div class="col-head">
+            <span class="col-title">Radar &amp; Alerts</span>
+            <span id="liveBadge" class="pill pill-lime">LIVE</span>
+          </div>
+
+          <div class="art-frame">
+            <svg width="190" height="106" viewBox="0 0 220 140" fill="none">
+              <rect x="26" y="34" width="48" height="48" rx="8" fill="#D7FF00" stroke="#111" stroke-width="2.2"/>
+              <circle cx="112" cy="60" r="30" fill="#FDBA74" stroke="#111" stroke-width="2.2"/>
+              <polygon points="148,20 184,78 112,78" fill="#C4B5FD" stroke="#111" stroke-width="2.2" stroke-linejoin="round"/>
+              <rect x="64" y="88" width="96" height="28" rx="6" fill="#FDE047" stroke="#111" stroke-width="2.2"/>
+              <path d="M80 102 H144" stroke="#111" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <div class="boxed-list">
+            <div class="boxed-row">
+              <div>
+                <div>Push Notifications</div>
+                <div class="boxed-sub" id="quickPushSub">Instant drop alerts</div>
+              </div>
+              <div id="quickToggle" class="toggle-switch" role="switch" aria-checked="false" tabindex="0">
+                <div class="toggle-knob"></div>
+              </div>
+            </div>
+            <div class="boxed-row clickable" onclick="switchView('saved')">
+              <span>★ Saved Internships</span>
+              <span id="savedCountPill" class="pill pill-yellow">0</span>
+            </div>
+          </div>
+
+          <div id="recentSavedList" class="boxed-list"></div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VIEW 2: ALL FEED -->
+    <section id="view-feed" class="view-pane hidden">
+      <div class="box toolbar">
+        <div class="toolbar-row">
+          <input id="searchInput" class="nb-input" type="search" placeholder="Search role, company, city..." />
+          <select id="minStipendFilter" class="nb-select">
+            <option value="0">Any Stipend</option>
+            <option value="3000">₹3,000+ / mo</option>
+            <option value="5000">₹5,000+ / mo</option>
+            <option value="10000">₹10,000+ / mo</option>
+            <option value="15000">₹15,000+ / mo</option>
+          </select>
+          <select id="sortFilter" class="nb-select">
+            <option value="latest">Sort: Newest Spotted</option>
+            <option value="stipend_desc">Sort: Highest Stipend</option>
+            <option value="deadline_asc">Sort: Earliest Deadline</option>
+          </select>
+        </div>
+        <div class="chips-row">
+          <div id="modeChips" class="chips">
+            <button type="button" class="chip active" data-type="ALL">All Types</button>
+            <button type="button" class="chip" data-type="Stipend">Stipend</button>
+            <button type="button" class="chip" data-type="Free">Free</button>
+            <button type="button" class="chip active" data-mode="ALL">All Modes</button>
+            <button type="button" class="chip" data-mode="Remote">Remote</button>
+            <button type="button" class="chip" data-mode="Hybrid">Hybrid</button>
+            <button type="button" class="chip" data-mode="Onsite">Onsite</button>
+            <button type="button" class="chip" data-quick="fresh">Live New Only</button>
+          </div>
+          <div id="countText" class="mono" style="font-size:0.78rem; font-weight:700;">0 shown</div>
+        </div>
+      </div>
+      <div id="feedGrid" class="grid"></div>
+    </section>
+
+    <!-- VIEW 3: SAVED -->
+    <section id="view-saved" class="view-pane hidden">
+      <div id="savedGrid" class="grid"></div>
+    </section>
+
+    <!-- VIEW 4: SETTINGS / PROFILE (Exact Match to Reference Image Profile Screen) -->
+    <section id="view-settings" class="view-pane hidden">
+      <div style="max-width: 520px; margin: 0 auto; display:flex; flex-direction:column; gap:14px;">
+        <div class="box" style="background: var(--lime); padding: 16px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+          <div>
+            <div id="profileHeaderName" style="font-size:1.1rem; font-weight:800;">Guest Student</div>
+            <div id="profileHeaderSub" style="font-size:0.82rem; font-weight:600;">Sign in with Phone &amp; OTP to sync across devices</div>
+          </div>
+          <button id="settingsAuthBtn" class="btn">Sign In</button>
+        </div>
+
+        <!-- Profile Editor (shown when logged in) -->
+        <form id="profileForm" class="box hidden" style="padding:16px; display:flex; flex-direction:column; gap:10px;">
+          <div style="font-weight:800; font-size:0.95rem;">Student Profile</div>
+          <input id="profName" class="nb-input" type="text" placeholder="Full Name" />
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <input id="profUsn" class="nb-input" type="text" placeholder="VTU USN (e.g. 1RV22CS001)" />
+            <input id="profBranch" class="nb-input" type="text" placeholder="Branch (e.g. CSE, ECE)" />
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <select id="profMode" class="nb-select">
+              <option value="ALL">Mode: All</option>
+              <option value="Remote">Remote</option>
+              <option value="Hybrid">Hybrid</option>
+              <option value="Onsite">Onsite</option>
+            </select>
+            <select id="profStipend" class="nb-select">
+              <option value="0">Any Stipend</option>
+              <option value="5000">₹5,000+ / mo</option>
+              <option value="10000">₹10,000+ / mo</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-lime">Save Profile</button>
+        </form>
+
+        <div class="boxed-list" style="box-shadow: var(--shadow);">
+          <div class="boxed-row">
+            <div>
+              <div>🔔 Background Push Notifications</div>
+              <div id="subCountText" class="boxed-sub">Checking push status...</div>
+            </div>
+            <button id="notifyBtn" class="btn btn-lime">Enable</button>
+          </div>
+          <div class="boxed-row">
+            <span>🧪 Send Test Notification</span>
+            <button id="testPushBtn" class="btn">Test Push</button>
+          </div>
+          <div class="boxed-row">
+            <span>📲 Install as App</span>
+            <button id="installBtn2" class="btn">Install</button>
+          </div>
+          <div class="boxed-row">
+            <span>🔄 Sync All Pages (Stipend + Free)</span>
+            <button id="backfillBtn" class="btn btn-yellow">Sync All</button>
+          </div>
+          <div class="boxed-row">
+            <span>✨ Replay Onboarding</span>
+            <button id="replayOnboardBtn" class="btn">Replay →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <nav id="appBottomNav" class="bottom-nav hidden">
+    <button class="bnav-btn active" data-view="swipe"><span>🃏</span><span>Swipe</span></button>
+    <button class="bnav-btn" data-view="feed"><span>📋</span><span>Feed</span></button>
+    <button class="bnav-btn" data-view="saved"><span>★</span><span>Saved</span></button>
+    <button class="bnav-btn" data-view="settings"><span>⚙</span><span>Alerts</span></button>
+  </nav>
+
+  <!-- Detail Modal -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px;">
+        <div>
+          <h2 id="modalTitle" style="font-size:1.12rem; font-weight:800;">Loading...</h2>
+          <div id="modalSub" style="font-size:0.8rem; color:var(--muted); margin-top:2px;"></div>
+        </div>
+        <button id="modalCloseBtn" class="btn">✕</button>
+      </div>
+      <div id="modalBody" style="display:flex; flex-direction:column; gap:10px; font-size:0.86rem;"></div>
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button id="modalCloseBtn2" class="btn">Close</button>
+        <a id="modalApplyLink" class="btn btn-lime" href="#" target="_blank" rel="noopener">Open &amp; Apply ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastWrap" class="toast-wrap"></div>
+
+  <script>
+    let allItems = [];
+    let pollSeconds = 30;
+    let countdown = 30;
+    let knownIds = new Set();
+    let firstLoadDone = false;
+    let currentView = "swipe";
+    let selectedMode = localStorage.getItem("vtu_pref_mode") || "ALL";
+    let selectedType = "ALL";
+    let quickFresh = false;
+    let swipeHistory = [];
+
+    let swRegistration = null;
+    let pushConfig = { enabled: false, publicKey: null, subscriberCount: 0 };
+    let appConfig = { turnstileSiteKey: "", smsProvider: "console" };
+    let currentUser = null;
+    let turnstileToken = "";
+    let turnstileWidgetId = null;
+    let currentSubscription = null;
+    let deferredPrompt = null;
+
+    const savedSet = new Set(JSON.parse(localStorage.getItem("vtu_saved") || "[]"));
+    const appliedSet = new Set(JSON.parse(localStorage.getItem("vtu_applied") || "[]"));
+    const skippedSet = new Set(JSON.parse(localStorage.getItem("vtu_skipped") || "[]"));
+
+    function persistSets() {
+      localStorage.setItem("vtu_saved", JSON.stringify([...savedSet]));
+      localStorage.setItem("vtu_applied", JSON.stringify([...appliedSet]));
+      localStorage.setItem("vtu_skipped", JSON.stringify([...skippedSet]));
+    }
+
+    async function syncUserAction(internshipId, field, value) {
+      if (!currentUser) return;
+      try {
+        await fetch("/api/user/action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ internshipId, field, value }),
+        });
+      } catch (_) {}
+    }
+
+    function parseStipend(val) {
+      if (val == null) return 0;
+      const m = String(val).replace(/,/g, "").match(/\d+(\.\d+)?/);
+      return m ? Number(m[0]) : 0;
+    }
+
+    function escapeHtml(str) {
+      const d = document.createElement("div");
+      d.textContent = str ?? "";
+      return d.innerHTML;
+    }
+
+    function companyAvatar(item) {
+      const logo = item.company?.logo;
+      const name = item.company?.name || "C";
+      const initials = name.trim().slice(0, 2).toUpperCase();
+      if (logo && logo.startsWith("http")) {
+        return `<img class="company-logo" src="${escapeHtml(logo)}" alt="${escapeHtml(name)}" onerror="this.outerHTML='<div class=\\'company-logo\\'>${escapeHtml(initials)}</div>'" />`;
+      }
+      return `<div class="company-logo">${escapeHtml(initials)}</div>`;
+    }
+
+    function showToast(msg) {
+      const el = document.createElement("div");
+      el.className = "toast";
+      el.textContent = msg;
+      document.getElementById("toastWrap").appendChild(el);
+      if (window.gsap) gsap.from(el, { y: 14, opacity: 0, duration: 0.22, ease: "back.out(1.6)" });
+      setTimeout(() => el.remove(), 2800);
+    }
+
+    function formatAge(isoStr, isInitialSeed) {
+      if (isInitialSeed) {
+        return { text: "EXISTING • Listed Earlier", cls: "pill-white", mins: 9999 };
+      }
+      if (!isoStr) return { text: "Unknown", cls: "pill-white", mins: 9999 };
+      const mins = Math.max(0, Math.floor((Date.now() - Date.parse(isoStr)) / 60000));
+      const exactTime = new Date(isoStr).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      if (mins < 1) return { text: `LIVE NEW • ${exactTime} (Just now)`, cls: "pill-lime", mins };
+      if (mins < 60) return { text: `LIVE NEW • ${exactTime} (${mins}m ago)`, cls: "pill-lime", mins };
+      const hrs = Math.floor(mins / 60);
+      return { text: `Spotted ${exactTime} (${hrs}h ago)`, cls: "pill-yellow", mins };
+    }
+
+    // Onboarding
+    const onboardOverlay = document.getElementById("onboardOverlay");
+    function setObStep(step) {
+      [1, 2, 3].forEach((n) => {
+        document.getElementById(`obStep${n}`).classList.toggle("hidden", n !== step);
+        document.querySelector(`.step-dot[data-step="${n}"]`).classList.toggle("active", n === step);
+      });
+      if (window.gsap) gsap.from(`#obStep${step}`, { y: 16, opacity: 0, duration: 0.28, ease: "power2.out" });
+    }
+
+    function openOnboarding() {
+      if (currentUser) {
+        document.getElementById("obName").value = currentUser.name || "";
+        document.getElementById("obUsn").value = currentUser.usn || "";
+        document.getElementById("obBranch").value = currentUser.branch || "";
+        document.getElementById("obStipend").value = String(currentUser.min_stipend || 0);
+      }
+      onboardOverlay.classList.remove("hidden");
+      setObStep(1);
+      if (window.gsap) gsap.from("#onboardCard", { scale: 0.92, y: 20, opacity: 0, duration: 0.35, ease: "back.out(1.5)" });
+    }
+
+    document.getElementById("obNext1").addEventListener("click", () => setObStep(2));
+    document.getElementById("obBack2").addEventListener("click", () => setObStep(1));
+    document.getElementById("obNext2").addEventListener("click", async () => {
+      const nameVal = document.getElementById("obName").value.trim();
+      if (!nameVal) {
+        showToast("Please enter your Full Name.");
+        document.getElementById("obName").focus();
+        return;
+      }
+      const usnVal = document.getElementById("obUsn").value.trim();
+      const branchVal = document.getElementById("obBranch").value.trim();
+      const minStipVal = Number(document.getElementById("obStipend").value || 0);
+      localStorage.setItem("vtu_pref_mode", selectedMode);
+      document.getElementById("minStipendFilter").value = String(minStipVal);
+
+      if (currentUser) {
+        try {
+          const res = await fetch("/api/profile", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: nameVal,
+              usn: usnVal,
+              branch: branchVal,
+              preferred_mode: selectedMode,
+              min_stipend: minStipVal,
+            }),
+          });
+          const data = await res.json();
+          if (data.ok && data.user) {
+            currentUser = data.user;
+            updateAuthUI();
+          }
+        } catch (_) {}
+      }
+      setObStep(3);
+    });
+    document.getElementById("obBack3").addEventListener("click", () => setObStep(2));
+    document.getElementById("obFinish").addEventListener("click", () => {
+      localStorage.setItem("vtu_onboard_done", "1");
+      onboardOverlay.classList.add("hidden");
+      setGateVisible(false);
+      syncModeChips();
+      loadData(false);
+    });
+    document.getElementById("replayOnboardBtn").addEventListener("click", openOnboarding);
+
+    document.getElementById("obModeChips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-ob-mode]");
+      if (!btn) return;
+      selectedMode = btn.dataset.obMode;
+      document.querySelectorAll("[data-ob-mode]").forEach((b) => b.classList.toggle("active", b === btn));
+    });
+
+    // Views
+    window.switchView = function (view) {
+      currentView = view;
+      document.querySelectorAll(".view-pane").forEach((p) => p.classList.toggle("hidden", p.id !== `view-${view}`));
+      document.querySelectorAll(".seg-btn, .bnav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+      renderAll();
+    };
+    document.querySelectorAll(".seg-btn, .bnav-btn").forEach((btn) => {
+      btn.addEventListener("click", () => window.switchView(btn.dataset.view));
+    });
+
+    // SW + Push
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").then(async (reg) => {
+        swRegistration = reg;
+        await initPushState();
+      }).catch(() => {});
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById("installBtn").classList.remove("hidden");
+    });
+
+    async function triggerInstall() {
+      if (!deferredPrompt) return showToast("Use browser menu → Install App");
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById("installBtn").classList.add("hidden");
+    }
+    document.getElementById("installBtn").addEventListener("click", triggerInstall);
+    document.getElementById("installBtn2").addEventListener("click", triggerInstall);
+    document.getElementById("landingInstallBtn").addEventListener("click", triggerInstall);
+
+    function urlBase64ToUint8Array(base64String) {
+      const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+      const rawData = atob(base64);
+      const out = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; i++) out[i] = rawData.charCodeAt(i);
+      return out;
+    }
+
+    async function initPushState() {
+      try {
+        const res = await fetch("/api/push/public-key");
+        pushConfig = await res.json();
+        if (swRegistration && "PushManager" in window) {
+          currentSubscription = await swRegistration.pushManager.getSubscription();
+        }
+      } catch (_) {}
+      updatePushUI();
+    }
+
+    function updatePushUI() {
+      const notifyBtn = document.getElementById("notifyBtn");
+      const toggle = document.getElementById("quickToggle");
+      const quickSub = document.getElementById("quickPushSub");
+      document.getElementById("subCountText").textContent = pushConfig.enabled
+        ? `${pushConfig.subscriberCount || 0} device(s) subscribed`
+        : "Install pywebpush for background push";
+
+      const isActive = Notification.permission === "granted" && !!currentSubscription;
+      toggle.classList.toggle("on", isActive);
+      toggle.setAttribute("aria-checked", String(isActive));
+      quickSub.textContent = isActive ? "Active on this device" : "Instant drop alerts";
+      notifyBtn.textContent = isActive ? "Active ✓" : Notification.permission === "denied" ? "Blocked" : "Enable";
+    }
+
+    async function enablePush() {
+      if (!("Notification" in window)) return;
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") {
+        showToast("Notification permission denied.");
+        updatePushUI();
+        return;
+      }
+      if (!pushConfig.enabled) await initPushState();
+      if (pushConfig.enabled && pushConfig.publicKey && swRegistration && "PushManager" in window) {
+        try {
+          let sub = await swRegistration.pushManager.getSubscription();
+          if (!sub) {
+            sub = await swRegistration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlBase64ToUint8Array(pushConfig.publicKey),
+            });
+          }
+          const res = await fetch("/api/push/subscribe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ subscription: sub.toJSON() }),
+          });
+          if (!res.ok) throw new Error("Subscribe failed");
+          currentSubscription = sub;
+          showToast("Background Push Active!");
+        } catch (err) {
+          showToast(`Push error: ${err.message}`);
+        }
+      } else {
+        showToast("In-tab alerts enabled!");
+      }
+      await initPushState();
+    }
+
+    document.getElementById("notifyBtn").addEventListener("click", enablePush);
+    document.getElementById("quickToggle").addEventListener("click", enablePush);
+    document.getElementById("obEnablePush").addEventListener("click", enablePush);
+
+    document.getElementById("testPushBtn").addEventListener("click", async () => {
+      if (!currentSubscription) return showToast("Enable Push Notifications first!");
+      const res = await fetch("/api/push/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subscription: currentSubscription.toJSON() }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showToast("Test push sent!");
+      } else {
+        showToast(`Push failed (${data.error || "check permissions"}) — showing local alert`);
+        if (swRegistration && Notification.permission === "granted") {
+          swRegistration.showNotification("VTU Stipend Radar — Local Alert Active!", {
+            body: "Notifications are enabled on this device.",
+            icon: "/icon-192.png",
+            tag: "vtu-local-test",
+          });
+        }
+      }
+    });
+
+    // Side Panels
+    function renderSidePanels() {
+      const top3 = [...allItems].sort((a, b) => parseStipend(b.stipend) - parseStipend(a.stipend)).slice(0, 3);
+      const podiumStage = document.getElementById("podiumStage");
+      const podiumList = document.getElementById("podiumList");
+
+      if (top3.length >= 3) {
+        const ordered = [
+          { item: top3[1], rank: "2nd", cls: "pod-2" },
+          { item: top3[0], rank: "1st", cls: "pod-1" },
+          { item: top3[2], rank: "3rd", cls: "pod-3" },
+        ];
+        podiumStage.innerHTML = ordered.map(({ item, rank, cls }) => `
+          <div class="pod-bar ${cls} inspect-btn" data-slug="${escapeHtml(item.slug)}">
+            <div class="pod-rank">${rank}</div>
+            <div class="pod-xp mono">₹${Math.round(parseStipend(item.stipend) / 1000)}k</div>
+          </div>
+        `).join("");
+        podiumList.innerHTML = top3.map((item, i) => `
+          <div class="boxed-row clickable inspect-btn" data-slug="${escapeHtml(item.slug)}">
+            <div style="min-width:0;">
+              <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${i + 1}. ${escapeHtml(item.title)}</div>
+              <div class="boxed-sub">${escapeHtml(item.company?.name || "")}</div>
+            </div>
+            <span class="mono" style="font-size:0.74rem;">₹${parseStipend(item.stipend).toLocaleString("en-IN")}</span>
+          </div>
+        `).join("");
+      }
+
+      document.getElementById("savedCountPill").textContent = savedSet.size;
+      const recentSaved = allItems.filter((i) => savedSet.has(i.id)).slice(0, 3);
+      document.getElementById("recentSavedList").innerHTML = recentSaved.length
+        ? recentSaved.map((item) => `
+            <div class="boxed-row">
+              <div style="min-width:0;">
+                <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(item.title)}</div>
+                <div class="boxed-sub">₹${parseStipend(item.stipend).toLocaleString("en-IN")}/mo • ${escapeHtml(item.work_mode || "")}</div>
+              </div>
+              <a class="btn btn-lime" style="padding:4px 8px; font-size:0.72rem;" href="https://vtu.internyet.in/internships/${encodeURIComponent(item.slug)}" target="_blank" rel="noopener">↗</a>
+            </div>
+          `).join("")
+        : `<div class="boxed-row"><span class="boxed-sub">Swipe right ★ to save roles here.</span></div>`;
+    }
+
+    // Swipe Deck
+    let includeExistingInDeck = false;
+    function getDeckItems() {
+      const base = allItems.filter((i) => !skippedSet.has(i.id) && !savedSet.has(i.id));
+      const liveOnly = base.filter((i) => !i.is_initial_seed);
+      if (liveOnly.length > 0 || includeExistingInDeck) return includeExistingInDeck ? base : liveOnly;
+      return [];
+    }
+
+    function renderSwipeDeck() {
+      const stage = document.getElementById("deckStage");
+      const deck = getDeckItems();
+
+      if (deck.length === 0) {
+        const hasExisting = allItems.some((i) => !skippedSet.has(i.id) && !savedSet.has(i.id));
+        stage.innerHTML = `
+          <div class="box" style="height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; background:var(--lavender);">
+            <div style="font-size:2rem;">📡</div>
+            <h3 style="margin-top:8px;">${hasExisting ? "Waiting for Brand-New Drops" : "All Caught Up"}</h3>
+            <p style="font-size:0.84rem; margin-top:4px;">${hasExisting ? "No new internships have dropped since the radar started. Checking every 30s!" : "You've reviewed all current internships."}</p>
+            ${hasExisting ? `<button onclick="showExistingInDeck()" class="btn btn-lime" style="margin-top:14px;">Browse Existing (${allItems.length})</button>` : `<button onclick="resetDeck()" class="btn btn-lime" style="margin-top:14px;">Swipe Again</button>`}
+          </div>
+        `;
+        return;
+      }
+
+      const visible = deck.slice(0, 3).reverse();
+      stage.innerHTML = visible.map((item, idx) => {
+        const isFront = idx === visible.length - 1;
+        const backCls = isFront ? "front" : idx === visible.length - 2 ? "back-1" : "back-2";
+        const age = formatAge(item.first_seen_at, item.is_initial_seed);
+        const stipendNum = parseStipend(item.stipend);
+        const stipend = stipendNum > 0 ? `₹${stipendNum.toLocaleString("en-IN")}/mo` : "Stipend";
+        const city = item.city?.name || "Any / Remote";
+        const vacancy = item.total_positions != null ? item.total_positions : "Not specified";
+
+        return `
+          <div class="swipe-card ${backCls}" data-id="${item.id}" data-slug="${escapeHtml(item.slug)}">
+            <div class="stamp stamp-save">SAVE ★</div>
+            <div class="stamp stamp-skip">SKIP ✕</div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <span class="pill ${age.cls}">${escapeHtml(age.text)}</span>
+              ${item.is_job_offer ? `<span class="pill pill-lavender">Job Offer</span>` : `<span class="pill pill-yellow">#${item.id}</span>`}
+            </div>
+
+            <div class="company-row">
+              ${companyAvatar(item)}
+              <div style="min-width:0;">
+                <h3 style="font-size:1.08rem; font-weight:800; line-height:1.25;">${escapeHtml(item.title)}</h3>
+                <div style="font-size:0.8rem; color:var(--muted); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                  ${escapeHtml(item.company?.name || "Company")} • ${escapeHtml(city)}
+                </div>
+              </div>
+            </div>
+
+            <div class="spec-table">
+              <div class="spec-cell"><span class="spec-k">Stipend</span><span class="spec-v mono">${escapeHtml(stipend)}</span></div>
+              <div class="spec-cell"><span class="spec-k">Duration</span><span class="spec-v">${escapeHtml(item.duration || "N/A")}</span></div>
+              <div class="spec-cell"><span class="spec-k">Mode</span><span class="spec-v">${escapeHtml(item.work_mode || "N/A")}</span></div>
+              <div class="spec-cell"><span class="spec-k">Deadline</span><span class="spec-v mono">${escapeHtml(item.deadline || "N/A")}</span></div>
+              <div class="spec-cell"><span class="spec-k">Vacancy</span><span class="spec-v">${escapeHtml(String(vacancy))}</span></div>
+              <div class="spec-cell"><span class="spec-k">Type</span><span class="spec-v">${escapeHtml(item.type || "Stipend")}</span></div>
+            </div>
+
+            <div style="margin-top:auto; display:flex; gap:8px;">
+              <button type="button" class="btn inspect-btn" style="flex:1;" data-slug="${escapeHtml(item.slug)}">Live Status</button>
+              <a class="btn btn-lime" style="flex:1;" href="https://vtu.internyet.in/internships/${encodeURIComponent(item.slug)}" target="_blank" rel="noopener">Apply ↗</a>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const frontCard = stage.querySelector(".swipe-card.front");
+      if (frontCard && window.Draggable && window.gsap) {
+        Draggable.create(frontCard, {
+          type: "x,y",
+          onDrag: function () {
+            gsap.set(frontCard, { rotation: this.x * 0.045 });
+            frontCard.querySelector(".stamp-save").style.opacity = Math.min(1, Math.max(0, this.x / 90));
+            frontCard.querySelector(".stamp-skip").style.opacity = Math.min(1, Math.max(0, -this.x / 90));
+          },
+          onDragEnd: function () {
+            if (this.x > 100) completeSwipe(frontCard, "save");
+            else if (this.x < -100) completeSwipe(frontCard, "skip");
+            else {
+              gsap.to(frontCard, { x: 0, y: 0, rotation: 0, duration: 0.28, ease: "back.out(1.7)" });
+              frontCard.querySelector(".stamp-save").style.opacity = 0;
+              frontCard.querySelector(".stamp-skip").style.opacity = 0;
+            }
+          },
+        });
+      }
+    }
+
+    function completeSwipe(cardEl, action) {
+      if (!cardEl) return;
+      const id = Number(cardEl.dataset.id);
+      swipeHistory.push({ id, action });
+      if (action === "save") {
+        savedSet.add(id);
+        syncUserAction(id, "saved", true);
+        showToast("Saved ★");
+      } else {
+        skippedSet.add(id);
+        syncUserAction(id, "skipped", true);
+      }
+      persistSets();
+
+      if (window.gsap) {
+        gsap.to(cardEl, {
+          x: action === "save" ? 400 : -400,
+          rotation: action === "save" ? 16 : -16,
+          opacity: 0,
+          duration: 0.25,
+          ease: "power2.in",
+          onComplete: () => {
+            renderSwipeDeck();
+            renderSidePanels();
+            renderSaved();
+          },
+        });
+      } else {
+        renderSwipeDeck();
+        renderSidePanels();
+        renderSaved();
+      }
+    }
+
+    window.showExistingInDeck = function () {
+      includeExistingInDeck = true;
+      renderSwipeDeck();
+    };
+
+    window.resetDeck = function () {
+      skippedSet.clear();
+      swipeHistory = [];
+      persistSets();
+      renderSwipeDeck();
+      showToast("Deck reset!");
+    };
+
+    document.getElementById("btnSkip").addEventListener("click", () => completeSwipe(document.querySelector(".swipe-card.front"), "skip"));
+    document.getElementById("btnSave").addEventListener("click", () => completeSwipe(document.querySelector(".swipe-card.front"), "save"));
+    document.getElementById("btnUndo").addEventListener("click", () => {
+      const last = swipeHistory.pop();
+      if (!last) return showToast("Nothing to undo");
+      if (last.action === "save") savedSet.delete(last.id);
+      else skippedSet.delete(last.id);
+      persistSets();
+      renderSwipeDeck();
+      renderSidePanels();
+      renderSaved();
+    });
+    document.getElementById("btnResetDeck").addEventListener("click", window.resetDeck);
+
+    // Feed Cards
+    function buildCardHtml(item) {
+      const age = formatAge(item.first_seen_at, item.is_initial_seed);
+      const isFresh = !item.is_initial_seed && age.mins <= 30;
+      const isSaved = savedSet.has(item.id);
+      const isApplied = appliedSet.has(item.id);
+      const closed = item.detail_cache?.is_closed_or_removed === true;
+      const stipendNum = parseStipend(item.stipend);
+      const stipend = stipendNum > 0 ? `₹${stipendNum.toLocaleString("en-IN")}/mo` : "N/A";
+      const vacancy = item.total_positions != null ? item.total_positions : "Not specified";
+      const city = item.city?.name || "Any / Remote";
+
+      return `
+        <article class="job-card ${isFresh ? "is-fresh" : ""} ${isApplied ? "is-applied" : ""}">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <div style="display:flex; flex-wrap:wrap; gap:5px;">
+              <span class="pill ${closed ? "pill-coral" : age.cls}">${closed ? "Closed" : escapeHtml(age.text)}</span>
+              ${item.is_job_offer ? `<span class="pill pill-lavender">Job Offer</span>` : ""}
+              ${isApplied ? `<span class="pill pill-yellow">Applied</span>` : ""}
+            </div>
+            <div style="display:flex; gap:4px;">
+              <button type="button" class="btn save-btn" style="padding:4px 8px; font-size:0.74rem; ${isSaved ? "background:var(--lime);" : ""}" data-id="${item.id}">${isSaved ? "★" : "☆"}</button>
+              <button type="button" class="btn applied-btn" style="padding:4px 8px; font-size:0.74rem; ${isApplied ? "background:var(--yellow);" : ""}" data-id="${item.id}">✓</button>
+              <button type="button" class="btn copy-btn" style="padding:4px 8px; font-size:0.74rem;" data-slug="${escapeHtml(item.slug)}">Link</button>
+            </div>
+          </div>
+
+          <div class="company-row">
+            ${companyAvatar(item)}
+            <div style="min-width:0;">
+              <h3 style="font-size:1rem; font-weight:800; line-height:1.25;">${escapeHtml(item.title)}</h3>
+              <div style="font-size:0.8rem; color:var(--muted); font-weight:600;">${escapeHtml(item.company?.name || "Company")} • ${escapeHtml(city)}</div>
+            </div>
+          </div>
+
+          <div class="spec-table">
+            <div class="spec-cell"><span class="spec-k">Stipend</span><span class="spec-v mono">${escapeHtml(stipend)}</span></div>
+            <div class="spec-cell"><span class="spec-k">Duration</span><span class="spec-v">${escapeHtml(item.duration || "N/A")}</span></div>
+            <div class="spec-cell"><span class="spec-k">Mode</span><span class="spec-v">${escapeHtml(item.work_mode || "N/A")}</span></div>
+            <div class="spec-cell"><span class="spec-k">Deadline</span><span class="spec-v mono">${escapeHtml(item.deadline || "N/A")}</span></div>
+            <div class="spec-cell"><span class="spec-k">Vacancy</span><span class="spec-v">${escapeHtml(String(vacancy))}</span></div>
+            <div class="spec-cell"><span class="spec-k">ID</span><span class="spec-v mono">#${item.id}</span></div>
+          </div>
+
+          <div style="margin-top:auto; display:flex; gap:8px;">
+            <button type="button" class="btn inspect-btn" style="flex:1;" data-slug="${escapeHtml(item.slug)}">Live Status</button>
+            <a class="btn btn-lime" style="flex:1;" href="https://vtu.internyet.in/internships/${encodeURIComponent(item.slug)}" target="_blank" rel="noopener">Apply ↗</a>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderFeed() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const minStipend = Number(document.getElementById("minStipendFilter").value || 0);
+      const sortBy = document.getElementById("sortFilter").value;
+
+      let filtered = allItems.filter((item) => {
+        const t = (item.title || "").toLowerCase();
+        const c = (item.company?.name || "").toLowerCase();
+        const city = (item.city?.name || "").toLowerCase();
+        if (q && !t.includes(q) && !c.includes(q) && !city.includes(q)) return false;
+        if (selectedType !== "ALL" && item.type !== selectedType) return false;
+        if (selectedMode !== "ALL" && item.work_mode !== selectedMode) return false;
+        if (minStipend > 0 && parseStipend(item.stipend) < minStipend) return false;
+        if (quickFresh && item.is_initial_seed) return false;
+        return true;
+      });
+
+      if (sortBy === "stipend_desc") filtered.sort((a, b) => parseStipend(b.stipend) - parseStipend(a.stipend));
+      else if (sortBy === "deadline_asc") filtered.sort((a, b) => (a.deadline || "9999").localeCompare(b.deadline || "9999"));
+      else filtered.sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+
+      document.getElementById("countText").textContent = `${filtered.length} / ${allItems.length} shown`;
+      document.getElementById("feedGrid").innerHTML = filtered.length
+        ? filtered.map(buildCardHtml).join("")
+        : `<div class="box" style="grid-column:1/-1; padding:32px; text-align:center;">No matching internships.</div>`;
+    }
+
+    function renderSaved() {
+      const list = allItems.filter((i) => savedSet.has(i.id) || appliedSet.has(i.id));
+      document.getElementById("savedGrid").innerHTML = list.length
+        ? list.map(buildCardHtml).join("")
+        : `<div class="box" style="grid-column:1/-1; padding:32px; text-align:center;">No saved or applied internships yet.</div>`;
+    }
+
+    function renderAll() {
+      renderSidePanels();
+      if (currentView === "swipe") renderSwipeDeck();
+      if (currentView === "feed") renderFeed();
+      if (currentView === "saved") renderSaved();
+    }
+
+    function syncModeChips() {
+      document.querySelectorAll("#modeChips [data-mode]").forEach((c) => {
+        c.classList.toggle("active", c.dataset.mode === selectedMode);
+      });
+    }
+
+    document.getElementById("modeChips").addEventListener("click", (e) => {
+      const btn = e.target.closest(".chip");
+      if (!btn) return;
+      if (btn.dataset.type) {
+        selectedType = btn.dataset.type;
+        document.querySelectorAll("#modeChips [data-type]").forEach((c) => c.classList.toggle("active", c === btn));
+      } else if (btn.dataset.mode) {
+        selectedMode = btn.dataset.mode;
+        syncModeChips();
+      } else if (btn.dataset.quick === "fresh") {
+        quickFresh = !quickFresh;
+        btn.classList.toggle("active", quickFresh);
+      }
+      renderFeed();
+    });
+
+    document.getElementById("backfillBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("backfillBtn");
+      btn.disabled = true;
+      btn.textContent = "Syncing...";
+      try {
+        await fetch("/api/backfill", { method: "POST" });
+        showToast("Full Stipend + Free sync started! Refresh in ~10s.");
+      } finally {
+        setTimeout(() => { btn.disabled = false; btn.textContent = "Sync All"; }, 4000);
+      }
+    });
+
+    ["searchInput", "minStipendFilter", "sortFilter"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", renderFeed);
+      document.getElementById(id).addEventListener("change", renderFeed);
+    });
+
+    document.addEventListener("click", async (e) => {
+      const saveBtn = e.target.closest(".save-btn");
+      if (saveBtn) {
+        const id = Number(saveBtn.dataset.id);
+        const next = !savedSet.has(id);
+        if (next) savedSet.add(id);
+        else savedSet.delete(id);
+        persistSets();
+        syncUserAction(id, "saved", next);
+        renderAll();
+        return;
+      }
+
+      const appliedBtn = e.target.closest(".applied-btn");
+      if (appliedBtn) {
+        const id = Number(appliedBtn.dataset.id);
+        const next = !appliedSet.has(id);
+        if (next) appliedSet.add(id);
+        else appliedSet.delete(id);
+        persistSets();
+        syncUserAction(id, "applied", next);
+        renderAll();
+        return;
+      }
+
+      const copyBtn = e.target.closest(".copy-btn");
+      if (copyBtn) {
+        const url = `https://vtu.internyet.in/internships/${copyBtn.dataset.slug}`;
+        try { await navigator.clipboard.writeText(url); showToast("Link copied!"); }
+        catch (_) { showToast(url); }
+        return;
+      }
+
+      const inspectBtn = e.target.closest(".inspect-btn");
+      if (inspectBtn) openDetailModal(inspectBtn.dataset.slug);
+    });
+
+    async function openDetailModal(slug) {
+      const backdrop = document.getElementById("modalBackdrop");
+      const modalTitle = document.getElementById("modalTitle");
+      const modalSub = document.getElementById("modalSub");
+      const modalBody = document.getElementById("modalBody");
+      document.getElementById("modalApplyLink").href = `https://vtu.internyet.in/internships/${encodeURIComponent(slug)}`;
+
+      modalTitle.textContent = "Checking Live Status...";
+      modalSub.textContent = slug;
+      modalBody.innerHTML = `<div class="boxed-list"><div class="boxed-row">Fetching live data from InternYet...</div></div>`;
+      backdrop.classList.remove("hidden");
+
+      try {
+        const res = await fetch(`/api/internships/${encodeURIComponent(slug)}`);
+        const json = await res.json();
+        const d = json.data;
+        if (!d) throw new Error(json.error || "Failed");
+
+        modalTitle.textContent = d.title || "Internship";
+        modalSub.textContent = `${d.company?.name || ""} • Checked ${new Date(json.checked_at).toLocaleTimeString()}`;
+
+        const closed = d.is_closed_or_removed === true;
+        const skills = (d.skills || []).join(", ") || "Not listed";
+        const plainDesc = (d.content || d.description || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+
+        modalBody.innerHTML = `
+          <div class="boxed-list">
+            <div class="boxed-row"><span>Status</span><span class="pill ${closed ? "pill-coral" : "pill-lime"}">${closed ? "CLOSED / REMOVED" : "OPEN"}</span></div>
+            <div class="boxed-row"><span>Vacancy</span><span>${d.total_positions != null ? escapeHtml(String(d.total_positions)) : "Not specified"}</span></div>
+            <div class="boxed-row"><span>Skills</span><span style="text-align:right; max-width:65%;">${escapeHtml(skills)}</span></div>
+          </div>
+          ${plainDesc ? `<div class="boxed-list"><div class="boxed-row" style="font-weight:500; line-height:1.45; max-height:140px; overflow-y:auto;">${escapeHtml(plainDesc)}</div></div>` : ""}
+        `;
+      } catch (err) {
+        modalBody.innerHTML = `<div class="boxed-list"><div class="boxed-row" style="background:var(--coral);">Error: ${escapeHtml(err.message)}</div></div>`;
+      }
+    }
+
+    function closeModal() { document.getElementById("modalBackdrop").classList.add("hidden"); }
+    document.getElementById("modalCloseBtn").addEventListener("click", closeModal);
+    document.getElementById("modalCloseBtn2").addEventListener("click", closeModal);
+    document.getElementById("modalBackdrop").addEventListener("click", (e) => {
+      if (e.target.id === "modalBackdrop") closeModal();
+    });
+
+    async function loadData(isManual = false) {
+      try {
+        const res = await fetch(isManual ? "/api/refresh" : "/api/internships", {
+          method: isManual ? "POST" : "GET",
+        });
+        const data = await res.json();
+        pollSeconds = data.poll_interval_seconds || 30;
+        countdown = pollSeconds;
+        allItems = data.items || [];
+
+        if (firstLoadDone) {
+          for (const item of allItems) {
+            if (!knownIds.has(item.id) && !item.is_initial_seed) {
+              showToast(`NEW Drop: ${item.title}`);
+              if (Notification.permission === "granted") {
+                const body = `${item.company?.name || "Company"} • ${item.work_mode || ""}`;
+                if (swRegistration) {
+                  swRegistration.showNotification(`New VTU Internship: ${item.title}`, {
+                    body,
+                    icon: "/icon-192.png",
+                    tag: `vtu-${item.id}`,
+                  });
+                } else {
+                  new Notification(`New VTU Internship: ${item.title}`, { body, icon: "/icon-192.png" });
+                }
+              }
+            }
+          }
+        }
+        knownIds = new Set(allItems.map((i) => i.id));
+        firstLoadDone = true;
+
+        const liveBadge = document.getElementById("liveBadge");
+        if (data.last_error) {
+          liveBadge.className = "pill pill-coral";
+          liveBadge.textContent = "ERR";
+          document.getElementById("pollSub").textContent = data.last_error;
+        } else {
+          liveBadge.className = "pill pill-lime";
+          liveBadge.textContent = "LIVE";
+          const t = data.last_poll_at ? new Date(data.last_poll_at).toLocaleTimeString() : "just now";
+          document.getElementById("pollSub").textContent = `Checked ${t}`;
+        }
+
+        document.getElementById("kpiTotal").textContent = data.total_remote ?? allItems.length;
+        const freshCount = allItems.filter((i) => !i.is_initial_seed).length;
+        document.getElementById("kpiFresh").textContent = freshCount;
+        const maxStipend = allItems.reduce((m, i) => Math.max(m, parseStipend(i.stipend)), 0);
+        document.getElementById("kpiMax").textContent = maxStipend > 0 ? `₹${maxStipend.toLocaleString("en-IN")}` : "--";
+
+        renderAll();
+        if (isManual) showToast("Refreshed!");
+      } catch (err) {
+        document.getElementById("liveBadge").className = "pill pill-coral";
+        document.getElementById("liveBadge").textContent = "OFF";
+      }
+    }
+
+    document.getElementById("refreshBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("refreshBtn");
+      btn.disabled = true;
+      btn.textContent = "...";
+      await loadData(true);
+      btn.disabled = false;
+      btn.textContent = "Refresh";
+    });
+
+    // Walkthrough Tabs + 6-Digit OTP Input UX
+    document.querySelectorAll(".walk-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const idx = tab.dataset.walk;
+        document.querySelectorAll(".walk-tab").forEach((t) => t.classList.toggle("active", t === tab));
+        document.querySelectorAll(".walk-slide").forEach((s) => s.classList.toggle("hidden", s.id !== `walkSlide${idx}`));
+        if (window.gsap) gsap.from(`#walkSlide${idx}`, { y: 8, opacity: 0, duration: 0.22 });
+      });
+    });
+
+    const otpInputs = [...document.querySelectorAll(".otp-digit")];
+    otpInputs.forEach((inp, idx) => {
+      inp.addEventListener("input", (e) => {
+        inp.value = inp.value.replace(/\D/g, "").slice(-1);
+        if (inp.value && idx < otpInputs.length - 1) otpInputs[idx + 1].focus();
+      });
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "Backspace" && !inp.value && idx > 0) otpInputs[idx - 1].focus();
+      });
+      inp.addEventListener("paste", (e) => {
+        const text = (e.clipboardData || window.clipboardData).getData("text").replace(/\D/g, "").slice(0, 6);
+        if (text.length > 1) {
+          e.preventDefault();
+          text.split("").forEach((ch, i) => { if (otpInputs[i]) otpInputs[i].value = ch; });
+          otpInputs[Math.min(5, text.length - 1)].focus();
+        }
+      });
+    });
+
+    function getEnteredOtp() {
+      return otpInputs.map((i) => i.value).join("");
+    }
+
+    function setGateVisible(showGate) {
+      document.getElementById("landingGate").classList.toggle("hidden", !showGate);
+      document.getElementById("appTopbar").classList.toggle("hidden", showGate);
+      document.getElementById("appMain").classList.toggle("hidden", showGate);
+      document.getElementById("appBottomNav").classList.toggle("hidden", showGate);
+    }
+
+    // Auth + Profile
+    async function initAuthAndConfig() {
+      try {
+        const [cfgRes, meRes] = await Promise.all([fetch("/api/config"), fetch("/api/auth/me")]);
+        appConfig = await cfgRes.json();
+        renderTurnstileIfConfigured();
+        const me = await meRes.json();
+        if (me.authenticated && me.user) {
+          applyAuthenticatedUser(me.user, me.actions);
+          if (!me.user.name || !me.user.name.trim()) {
+            document.getElementById("landingGate").classList.add("hidden");
+            openOnboarding();
+          } else {
+            setGateVisible(false);
+            loadData(false);
+          }
+        } else {
+          setGateVisible(true);
+          updateAuthUI();
+        }
+      } catch (_) {
+        setGateVisible(true);
+      }
+    }
+
+    function applyAuthenticatedUser(user, actions) {
+      currentUser = user;
+      if (actions) {
+        (actions.saved || []).forEach((id) => savedSet.add(id));
+        (actions.applied || []).forEach((id) => appliedSet.add(id));
+        (actions.skipped || []).forEach((id) => skippedSet.add(id));
+        persistSets();
+      }
+      if (user.preferred_mode) {
+        selectedMode = user.preferred_mode;
+        syncModeChips();
+      }
+      if (user.min_stipend) {
+        document.getElementById("minStipendFilter").value = String(user.min_stipend);
+      }
+      updateAuthUI();
+      renderAll();
+    }
+
+    function updateAuthUI() {
+      const authBtn = document.getElementById("authBtn");
+      const logoutBtn = document.getElementById("logoutBtn");
+      const settingsAuthBtn = document.getElementById("settingsAuthBtn");
+      const profileForm = document.getElementById("profileForm");
+      const headerName = document.getElementById("profileHeaderName");
+      const headerSub = document.getElementById("profileHeaderSub");
+
+      if (currentUser) {
+        const label = currentUser.name || currentUser.phone;
+        authBtn.textContent = label;
+        logoutBtn.classList.remove("hidden");
+        settingsAuthBtn.textContent = "Sign Out";
+        headerName.textContent = currentUser.name || "VTU Student";
+        headerSub.textContent = `${currentUser.phone}${currentUser.usn ? " • " + currentUser.usn : ""}`;
+        profileForm.classList.remove("hidden");
+        document.getElementById("profName").value = currentUser.name || "";
+        document.getElementById("profUsn").value = currentUser.usn || "";
+        document.getElementById("profBranch").value = currentUser.branch || "";
+        document.getElementById("profMode").value = currentUser.preferred_mode || "ALL";
+        document.getElementById("profStipend").value = String(currentUser.min_stipend || 0);
+      } else {
+        authBtn.textContent = "Sign In";
+        logoutBtn.classList.add("hidden");
+        settingsAuthBtn.textContent = "Sign In";
+        headerName.textContent = "Guest Student";
+        headerSub.textContent = "Sign in with Phone & OTP to sync across devices";
+        profileForm.classList.add("hidden");
+      }
+    }
+
+    function renderTurnstileIfConfigured() {
+      const box = document.getElementById("turnstileBox");
+      if (appConfig.turnstileSiteKey) {
+        box.innerHTML = "";
+        if (!window.turnstile) {
+          const s = document.createElement("script");
+          s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+          s.onload = () => renderTurnstileWidget(box);
+          document.head.appendChild(s);
+        } else {
+          renderTurnstileWidget(box);
+        }
+      } else {
+        box.innerHTML = `<div style="font-size:0.74rem; color:var(--muted); font-weight:600;">CAPTCHA: Dev mode (add TURNSTILE_SITE_KEY in .env for live widget)</div>`;
+      }
+    }
+
+    function renderTurnstileWidget(box) {
+      if (!window.turnstile || !appConfig.turnstileSiteKey) return;
+      turnstileWidgetId = window.turnstile.render(box, {
+        sitekey: appConfig.turnstileSiteKey,
+        callback: (token) => { turnstileToken = token; },
+      });
+    }
+
+    document.getElementById("authBtn").addEventListener("click", () => {
+      if (currentUser) window.switchView("settings");
+      else setGateVisible(true);
+    });
+
+    document.getElementById("trialBtn").addEventListener("click", () => {
+      setGateVisible(false);
+      updateAuthUI();
+      loadData(false);
+      showToast("Trial Mode — Sign in anytime to sync!");
+    });
+
+    async function performLogout() {
+      await fetch("/api/auth/logout", { method: "POST" });
+      currentUser = null;
+      setGateVisible(true);
+      document.getElementById("authStep1").classList.remove("hidden");
+      document.getElementById("authStep2").classList.add("hidden");
+      otpInputs.forEach((i) => { i.value = ""; });
+      updateAuthUI();
+      showToast("Signed out");
+    }
+
+    document.getElementById("logoutBtn").addEventListener("click", performLogout);
+
+    document.getElementById("settingsAuthBtn").addEventListener("click", async () => {
+      if (currentUser) {
+        await performLogout();
+      } else {
+        setGateVisible(true);
+      }
+    });
+
+    document.getElementById("sendOtpBtn").addEventListener("click", async () => {
+      const phone = document.getElementById("authPhone").value.trim();
+      const btn = document.getElementById("sendOtpBtn");
+      btn.disabled = true;
+      btn.textContent = "Sending...";
+      try {
+        const res = await fetch("/api/auth/request-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone, turnstileToken }),
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          showToast(data.message || "Failed to send OTP");
+          if (window.turnstile && turnstileWidgetId !== null) window.turnstile.reset(turnstileWidgetId);
+          return;
+        }
+        document.getElementById("otpSentMsg").textContent = data.message;
+        const ticket = document.getElementById("otpTicket");
+        if (data.demoOtp) {
+          document.getElementById("otpTicketCode").textContent = data.demoOtp;
+          ticket.classList.remove("hidden");
+        } else {
+          ticket.classList.add("hidden");
+        }
+        document.getElementById("authStep1").classList.add("hidden");
+        document.getElementById("authStep2").classList.remove("hidden");
+        otpInputs[0].focus();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Send 6-Digit OTP →";
+      }
+    });
+
+    document.getElementById("autoFillOtpBtn").addEventListener("click", () => {
+      const code = document.getElementById("otpTicketCode").textContent.trim();
+      code.split("").forEach((ch, i) => { if (otpInputs[i]) otpInputs[i].value = ch; });
+      if (window.gsap) gsap.from(".otp-digit", { scale: 1.12, stagger: 0.04, duration: 0.2 });
+    });
+
+    document.getElementById("otpBackBtn").addEventListener("click", () => {
+      document.getElementById("authStep2").classList.add("hidden");
+      document.getElementById("authStep1").classList.remove("hidden");
+    });
+
+    document.getElementById("verifyOtpBtn").addEventListener("click", async () => {
+      const phone = document.getElementById("authPhone").value.trim();
+      const otp = getEnteredOtp();
+      if (otp.length !== 6) {
+        showToast("Enter all 6 digits first.");
+        return;
+      }
+
+      const btn = document.getElementById("verifyOtpBtn");
+      const boxesWrap = document.getElementById("otpBoxes");
+      const verifiedPill = document.getElementById("otpVerifiedPill");
+      btn.disabled = true;
+      btn.textContent = "Verifying...";
+
+      let spinTween = null;
+      const boxRect = boxesWrap.getBoundingClientRect();
+      const cx = boxRect.left + boxRect.width / 2;
+      const cy = boxRect.top + boxRect.height / 2;
+      const radius = 48;
+
+      const centerOffsets = otpInputs.map((el) => {
+        const r = el.getBoundingClientRect();
+        return {
+          dx: cx - (r.left + r.width / 2),
+          dy: cy - (r.top + r.height / 2),
+        };
+      });
+
+      if (window.gsap) {
+        // 1. Form a circle & rotate each box 360deg
+        otpInputs.forEach((el, i) => {
+          const angle = (i / 6) * Math.PI * 2 - Math.PI / 2;
+          const targetX = centerOffsets[i].dx + Math.cos(angle) * radius;
+          const targetY = centerOffsets[i].dy + Math.sin(angle) * radius;
+          gsap.to(el, {
+            x: targetX,
+            y: targetY,
+            rotation: 360,
+            scale: 0.78,
+            duration: 0.45,
+            ease: "back.out(1.4)",
+          });
+        });
+        // Spin the whole ring 360deg continuously while verifying
+        spinTween = gsap.to(boxesWrap, {
+          rotation: 360,
+          duration: 1.1,
+          repeat: -1,
+          ease: "none",
+        });
+      }
+
+      try {
+        const [res] = await Promise.all([
+          fetch("/api/auth/verify-otp", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ phone, otp }),
+          }),
+          new Promise((r) => setTimeout(r, 950)),
+        ]);
+        const data = await res.json();
+
+        if (!data.ok) {
+          if (spinTween) spinTween.kill();
+          if (window.gsap) {
+            gsap.to(boxesWrap, { rotation: 0, duration: 0.25 });
+            gsap.to(otpInputs, { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1, duration: 0.35, ease: "back.out(1.6)" });
+            gsap.fromTo(boxesWrap, { x: -8 }, { x: 8, duration: 0.06, repeat: 5, yoyo: true, clearProps: "x" });
+          }
+          showToast(data.message || "Invalid OTP");
+          return;
+        }
+
+        // 2. Smoothly merge all 6 boxes into the center & reveal ✓ VERIFIED!
+        if (spinTween) spinTween.kill();
+        if (window.gsap) {
+          await new Promise((resolve) => {
+            gsap.to(boxesWrap, { rotation: 0, duration: 0.25, ease: "power2.out" });
+            otpInputs.forEach((el, i) => {
+              gsap.to(el, {
+                x: centerOffsets[i].dx,
+                y: centerOffsets[i].dy,
+                scale: 0.25,
+                opacity: 0,
+                duration: 0.35,
+                ease: "power3.in",
+              });
+            });
+            setTimeout(() => {
+              verifiedPill.classList.remove("hidden");
+              gsap.fromTo(
+                verifiedPill,
+                { scale: 0.4, opacity: 0 },
+                { scale: 1, opacity: 1, duration: 0.4, ease: "back.out(2)" }
+              );
+              setTimeout(resolve, 650);
+            }, 280);
+          });
+        }
+
+        // Reset OTP stage for future sign-outs
+        verifiedPill.classList.add("hidden");
+        if (window.gsap) {
+          gsap.set(boxesWrap, { rotation: 0 });
+          gsap.set(otpInputs, { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1 });
+        }
+        applyAuthenticatedUser(data.user, data.actions);
+        if (!data.user.name || !data.user.name.trim()) {
+          document.getElementById("landingGate").classList.add("hidden");
+          openOnboarding();
+        } else {
+          setGateVisible(false);
+          loadData(false);
+          showToast("Welcome back to VTU Stipend Radar!");
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Verify & Enter Radar →";
+      }
+    });
+
+    document.getElementById("profileForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await fetch("/api/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: document.getElementById("profName").value.trim(),
+          usn: document.getElementById("profUsn").value.trim(),
+          branch: document.getElementById("profBranch").value.trim(),
+          preferred_mode: document.getElementById("profMode").value,
+          min_stipend: Number(document.getElementById("profStipend").value || 0),
+        }),
+      });
+      const data = await res.json();
+      if (data.ok && data.user) {
+        applyAuthenticatedUser(data.user, null);
+        showToast("Profile saved!");
+      } else {
+        showToast(data.error || "Failed to save profile");
+      }
+    });
+
+    initAuthAndConfig();
+    setInterval(() => {
+      if (!document.getElementById("landingGate").classList.contains("hidden")) return;
+      countdown = Math.max(0, countdown - 1);
+      document.getElementById("kpiCountdown").textContent = `${countdown}s`;
+      if (countdown === 0) {
+        countdown = pollSeconds;
+        loadData(false);
+      }
+    }, 1000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+# Secrets & local environment
+.env
+.env.local
+.env.*.local
+
+# Runtime data, local SQLite DB, VAPID private keys & session secrets
+data/
+*.db
+*.sqlite
+*.key
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/

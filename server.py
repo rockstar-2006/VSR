@@ -1,0 +1,637 @@
+"""VTU Stipend Radar — Production-grade Poller, DB, Auth, Web Push & PWA Server."""
+
+from __future__ import annotations
+
+import base64
+import json
+import mimetypes
+import os
+import struct
+import threading
+import time
+import urllib.parse
+import urllib.request
+import zlib
+from datetime import datetime, timezone
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+
+def _load_dotenv() -> None:
+    env_path = Path(__file__).resolve().parent / ".env"
+    if not env_path.is_file():
+        return
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k = k.strip()
+        v = v.strip().strip('"').strip("'")
+        if k and k not in os.environ:
+            os.environ[k] = v
+
+
+_load_dotenv()
+
+import auth
+import db
+
+try:
+    from cryptography.hazmat.primitives import serialization
+    from py_vapid import Vapid
+    from pywebpush import WebPushException, webpush
+
+    PUSH_AVAILABLE = True
+except ImportError:
+    PUSH_AVAILABLE = False
+    WebPushException = Exception  # type: ignore[assignment,misc]
+
+BASE_DIR = Path(__file__).resolve().parent
+PUBLIC_DIR = BASE_DIR / "public"
+DATA_DIR = BASE_DIR / "data"
+VAPID_FILE = DATA_DIR / "vapid.json"
+
+PORT = int(os.environ.get("PORT", "8080"))
+POLL_INTERVAL_SECONDS = max(15, int(os.environ.get("POLL_INTERVAL_SECONDS", "30")))
+VAPID_CLAIMS_SUB = os.environ.get("VAPID_CLAIMS_SUB", "mailto:admin@vtu-stipend-tracker.local")
+
+LIST_API_STIPEND = (
+    "https://vtuapi.internyet.in/api/v2/internships"
+    "?page={page}&internship_type=Stipend&sort_by=latest"
+)
+LIST_API_FREE = (
+    "https://vtuapi.internyet.in/api/v2/internships"
+    "?page={page}&internship_type=Free&sort_by=latest"
+)
+DETAIL_API_BASE = "https://vtuapi.internyet.in/api/v2/internships/"
+
+REQUEST_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "application/json, text/plain, */*",
+    "Referer": "https://vtu.internyet.in/",
+    "Origin": "https://vtu.internyet.in",
+}
+
+_poll_meta_lock = threading.Lock()
+_poll_meta: dict[str, Any] = {
+    "last_poll_at": None,
+    "last_error": None,
+    "total_remote": 0,
+}
+
+_vapid_keys: dict[str, str] | None = None
+_db_backend = "sqlite"
+
+
+def ensure_png_icon() -> None:
+    """Create a crisp 192x192 Neo-Brutalist #D7FF00 PNG icon for Web Push & PWA."""
+    icon_path = PUBLIC_DIR / "icon-192.png"
+    if icon_path.is_file():
+        return
+    PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
+    w, h = 192, 192
+    raw = bytearray()
+    for y in range(h):
+        raw.append(0)  # filter type 0
+        for x in range(w):
+            border = x < 12 or x >= w - 12 or y < 12 or y >= h - 12
+            if border:
+                raw.extend((17, 17, 17, 255))  # #111111
+            else:
+                raw.extend((215, 255, 0, 255))  # #D7FF00
+
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
+    icon_path.write_bytes(png)
+def utc_now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def send_push_payload(subscription: dict[str, Any], payload: dict[str, Any]) -> tuple[bool, str]:
+    if not PUSH_AVAILABLE or not _vapid_keys:
+        return False, "pywebpush not installed"
+    try:
+        webpush(
+            subscription_info=subscription,
+            data=json.dumps(payload),
+            vapid_private_key=_vapid_keys["private_pem"],
+            vapid_claims={"sub": VAPID_CLAIMS_SUB},
+            ttl=3600,
+        )
+        return True, "ok"
+    except WebPushException as exc:
+        status_code = getattr(getattr(exc, "response", None), "status_code", None)
+        print(f"[warn] WebPush failed (status={status_code}): {exc}")
+        if status_code in (404, 410):
+            return False, "expired"
+        return False, str(exc)
+    except Exception as exc:
+        print(f"[warn] WebPush unexpected error: {exc}")
+        return False, str(exc)
+
+
+def fetch_json(url: str, timeout: int = 15) -> dict[str, Any]:
+    req = urllib.request.Request(url, headers=REQUEST_HEADERS, method="GET")
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def init_vapid() -> None:
+    global _vapid_keys
+    if not PUSH_AVAILABLE:
+        print("[info] pywebpush not installed; background Web Push disabled.")
+        return
+
+    env_pub = os.environ.get("VAPID_PUBLIC_KEY", "").strip()
+    env_priv = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
+    if env_pub and env_priv:
+        _vapid_keys = {"public_key": env_pub, "private_pem": env_priv}
+        return
+
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    if VAPID_FILE.exists():
+        try:
+            saved = json.loads(VAPID_FILE.read_text(encoding="utf-8"))
+            if saved.get("public_key") and saved.get("private_pem"):
+                _vapid_keys = saved
+                return
+        except Exception as exc:
+            print(f"[warn] Failed to read vapid.json, regenerating: {exc}")
+
+    vapid = Vapid()
+    vapid.generate_keys()
+    raw_pub = vapid.public_key.public_bytes(
+        encoding=serialization.Encoding.X962,
+        format=serialization.PublicFormat.UncompressedPoint,
+    )
+    public_b64 = base64.urlsafe_b64encode(raw_pub).rstrip(b"=").decode("ascii")
+    private_pem = vapid.private_pem().decode("utf-8")
+    _vapid_keys = {"public_key": public_b64, "private_pem": private_pem}
+    VAPID_FILE.write_text(json.dumps(_vapid_keys, indent=2), encoding="utf-8")
+
+
+def broadcast_push(item: dict[str, Any]) -> None:
+    if not PUSH_AVAILABLE or not _vapid_keys:
+        return
+    subs = db.get_all_push_subscriptions()
+    if not subs:
+        return
+
+    company = (item.get("company") or {}).get("name") or "Company"
+    stipend = item.get("stipend")
+    stipend_str = f"₹{int(float(stipend)):,}/mo" if stipend else "Stipend"
+    duration = item.get("duration") or ""
+    mode = item.get("work_mode") or ""
+    slug = item.get("slug") or ""
+
+    payload = {
+        "title": f"New VTU Stipend: {item.get('title', 'Internship')}",
+        "body": " • ".join(p for p in [company, stipend_str, duration, mode] if p),
+        "url": f"https://vtu.internyet.in/internships/{slug}",
+        "tag": f"vtu-{item.get('id')}",
+        "icon": "/icon-192.png",
+        "badge": "/icon-192.png",
+    }
+
+    for sub in subs:
+        ok, reason = send_push_payload(sub, payload)
+        if not ok and reason == "expired":
+            db.delete_push_subscription(sub["endpoint"])
+
+
+def enrich_detail(slug: str) -> dict[str, Any] | None:
+    safe_slug = urllib.parse.quote(slug, safe="-_")
+    try:
+        payload = fetch_json(f"{DETAIL_API_BASE}{safe_slug}", timeout=12)
+        return payload.get("data")
+    except Exception as exc:
+        print(f"[warn] Detail fetch failed for {slug}: {exc}")
+        return None
+
+
+def backfill_all_pages() -> dict[str, Any]:
+    """Fetch all pages of Stipend and Free internships into DB as existing baseline."""
+    now = utc_now_iso()
+    total_saved = 0
+    for kind, tmpl in [("Stipend", LIST_API_STIPEND), ("Free", LIST_API_FREE)]:
+        page = 1
+        last_page = 1
+        while page <= last_page and page <= 30:
+            try:
+                payload = fetch_json(tmpl.format(page=page), timeout=15)
+                listings = payload.get("data") or []
+                pagination = (payload.get("meta") or {}).get("pagination") or {}
+                last_page = int(pagination.get("last_page") or 1)
+                if listings:
+                    db.upsert_internships(listings, now)
+                    total_saved += len(listings)
+                if kind == "Stipend" and page == 1:
+                    with _poll_meta_lock:
+                        _poll_meta["total_remote"] = pagination.get("total", len(listings))
+                page += 1
+                time.sleep(0.25)
+            except Exception as exc:
+                print(f"[warn] Backfill {kind} page {page} failed: {exc}")
+                break
+    print(f"[info] Full backfill complete: processed {total_saved} listings (Stipend + Free)")
+    return {"ok": True, "processed": total_saved}
+
+
+def poll_once() -> dict[str, Any]:
+    now = utc_now_iso()
+    try:
+        all_new: list[dict[str, Any]] = []
+        total_remote = 0
+        for kind, tmpl in [("Stipend", LIST_API_STIPEND), ("Free", LIST_API_FREE)]:
+            payload = fetch_json(tmpl.format(page=1), timeout=15)
+            listings = payload.get("data") or []
+            pagination = (payload.get("meta") or {}).get("pagination") or {}
+            if kind == "Stipend":
+                total_remote = pagination.get("total", len(listings))
+            new_items = db.upsert_internships(listings, now)
+            all_new.extend(new_items)
+
+        with _poll_meta_lock:
+            _poll_meta["last_poll_at"] = now
+            _poll_meta["last_error"] = None
+            _poll_meta["total_remote"] = total_remote
+
+        for new_item in all_new:
+            slug = new_item.get("slug")
+            iid = new_item.get("id")
+            if slug and iid:
+                detail = enrich_detail(slug)
+                if detail:
+                    db.update_internship_detail(
+                        int(iid),
+                        {
+                            "is_closed_or_removed": detail.get("is_closed_or_removed"),
+                            "skills": detail.get("skills") or [],
+                            "categories": detail.get("categories") or [],
+                            "apply_locations": detail.get("apply_locations") or [],
+                            "checked_at": utc_now_iso(),
+                        },
+                    )
+            broadcast_push(new_item)
+
+        return {"ok": True, "new_count": len(all_new), "total_remote": total_remote}
+    except Exception as exc:
+        with _poll_meta_lock:
+            _poll_meta["last_poll_at"] = now
+            _poll_meta["last_error"] = str(exc)
+        print(f"[error] Poll failed: {exc}")
+        return {"ok": False, "error": str(exc)}
+
+
+def poller_loop() -> None:
+    while True:
+        poll_once()
+        time.sleep(POLL_INTERVAL_SECONDS)
+
+
+def get_feed_response() -> dict[str, Any]:
+    with _poll_meta_lock:
+        meta = dict(_poll_meta)
+    return {
+        **meta,
+        "poll_interval_seconds": POLL_INTERVAL_SECONDS,
+        "items": db.get_internships(500),
+    }
+
+
+def serialize_user(u: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": u["id"],
+        "phone": u["phone"],
+        "name": u.get("name") or "",
+        "usn": u.get("usn") or "",
+        "branch": u.get("branch") or "",
+        "preferred_mode": u.get("preferred_mode") or "ALL",
+        "min_stipend": int(u.get("min_stipend") or 0),
+    }
+
+
+class AppHandler(BaseHTTPRequestHandler):
+    def log_message(self, format: str, *args: Any) -> None:
+        pass
+
+    def get_current_user(self) -> dict[str, Any] | None:
+        cookies = auth.parse_cookie_header(self.headers.get("Cookie"))
+        uid = auth.verify_session_token(cookies.get(auth.SESSION_COOKIE_NAME))
+        if not uid:
+            return None
+        return db.get_user_by_id(uid)
+
+    def read_json_body(self) -> dict[str, Any]:
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0 or length > 65536:
+            return {}
+        return json.loads(self.rfile.read(length).decode("utf-8"))
+
+    def send_json(self, status: int, data: Any, extra_headers: list[tuple[str, str]] | None = None) -> None:
+        body = json.dumps(data).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        if extra_headers:
+            for k, v in extra_headers:
+                self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def serve_static(self, rel_path: str) -> None:
+        clean = rel_path.split("?", 1)[0].lstrip("/")
+        if not clean:
+            clean = "index.html"
+        target = (PUBLIC_DIR / clean).resolve()
+        if not str(target).startswith(str(PUBLIC_DIR.resolve())) or not target.is_file():
+            target = PUBLIC_DIR / "index.html"
+
+        mime_type, _ = mimetypes.guess_type(str(target))
+        if target.suffix == ".webmanifest" or target.name == "manifest.json":
+            mime_type = "application/manifest+json"
+        if not mime_type:
+            mime_type = "application/octet-stream"
+
+        content = target.read_bytes()
+        is_text = mime_type.startswith("text/") or any(k in mime_type for k in ("json", "javascript", "svg"))
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", f"{mime_type}; charset=utf-8" if is_text else mime_type)
+        self.send_header("Content-Length", str(len(content)))
+        if target.name in ("sw.js", "index.html"):
+            self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        self.wfile.write(content)
+
+    def do_GET(self) -> None:
+        path = self.path.split("?", 1)[0]
+
+        if path == "/api/health":
+            self.send_json(
+                HTTPStatus.OK,
+                {
+                    "status": "ok",
+                    "db": _db_backend,
+                    "redis": bool(db.get_redis()),
+                    "push": PUSH_AVAILABLE,
+                    "time": utc_now_iso(),
+                },
+            )
+            return
+
+        if path == "/api/config":
+            self.send_json(
+                HTTPStatus.OK,
+                {
+                    "turnstileSiteKey": auth.TURNSTILE_SITE_KEY,
+                    "smsProvider": auth.SMS_PROVIDER,
+                    "dbBackend": _db_backend,
+                    "redisEnabled": bool(db.get_redis()),
+                    "pushEnabled": PUSH_AVAILABLE and _vapid_keys is not None,
+                },
+            )
+            return
+
+        if path == "/api/auth/me":
+            user = self.get_current_user()
+            if not user:
+                self.send_json(HTTPStatus.OK, {"authenticated": False, "user": None, "actions": None})
+                return
+            actions = db.get_user_actions(int(user["id"]))
+            self.send_json(
+                HTTPStatus.OK,
+                {"authenticated": True, "user": serialize_user(user), "actions": actions},
+            )
+            return
+
+        if path == "/api/push/public-key":
+            sub_count = db.get_push_subscription_count()
+            if not PUSH_AVAILABLE or not _vapid_keys:
+                self.send_json(
+                    HTTPStatus.OK,
+                    {"enabled": False, "publicKey": None, "subscriberCount": sub_count},
+                )
+                return
+            self.send_json(
+                HTTPStatus.OK,
+                {"enabled": True, "publicKey": _vapid_keys["public_key"], "subscriberCount": sub_count},
+            )
+            return
+
+        if path == "/api/internships":
+            self.send_json(HTTPStatus.OK, get_feed_response())
+            return
+
+        if path.startswith("/api/internships/"):
+            slug = path[len("/api/internships/"):].strip("/")
+            if not slug:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Missing slug"})
+                return
+            detail = enrich_detail(slug)
+            if detail is None:
+                self.send_json(HTTPStatus.BAD_GATEWAY, {"error": "Failed to fetch live detail from InternYet"})
+                return
+            iid = detail.get("id")
+            if iid:
+                db.update_internship_detail(
+                    int(iid),
+                    {
+                        "is_closed_or_removed": detail.get("is_closed_or_removed"),
+                        "skills": detail.get("skills") or [],
+                        "categories": detail.get("categories") or [],
+                        "apply_locations": detail.get("apply_locations") or [],
+                        "checked_at": utc_now_iso(),
+                    },
+                )
+            self.send_json(HTTPStatus.OK, {"data": detail, "checked_at": utc_now_iso()})
+            return
+
+        self.serve_static(path)
+
+    def do_POST(self) -> None:
+        path = self.path.split("?", 1)[0]
+
+        if path == "/api/auth/request-otp":
+            try:
+                body = self.read_json_body()
+                ip = self.headers.get("X-Forwarded-For", self.client_address[0]).split(",")[0].strip()
+                ok, msg, demo_otp = auth.request_otp(body.get("phone", ""), body.get("turnstileToken", ""), ip)
+                resp_data: dict[str, Any] = {"ok": ok, "message": msg}
+                if demo_otp:
+                    resp_data["demoOtp"] = demo_otp
+                self.send_json(HTTPStatus.OK if ok else HTTPStatus.BAD_REQUEST, resp_data)
+            except Exception as exc:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "message": str(exc)})
+            return
+
+        if path == "/api/auth/verify-otp":
+            try:
+                body = self.read_json_body()
+                ok, msg, user = auth.verify_otp_and_login(body.get("phone", ""), body.get("otp", ""))
+                if not ok or not user:
+                    self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "message": msg})
+                    return
+                token = auth.create_session_token(int(user["id"]))
+                secure_flag = "; Secure" if self.headers.get("X-Forwarded-Proto") == "https" else ""
+                cookie = (
+                    f"{auth.SESSION_COOKIE_NAME}={token}; Path=/; Max-Age={auth.SESSION_TTL_SECONDS}; "
+                    f"HttpOnly; SameSite=Lax{secure_flag}"
+                )
+                actions = db.get_user_actions(int(user["id"]))
+                self.send_json(
+                    HTTPStatus.OK,
+                    {"ok": True, "message": msg, "user": serialize_user(user), "actions": actions},
+                    extra_headers=[("Set-Cookie", cookie)],
+                )
+            except Exception as exc:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "message": str(exc)})
+            return
+
+        if path == "/api/auth/logout":
+            cookie = f"{auth.SESSION_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax"
+            self.send_json(HTTPStatus.OK, {"ok": True}, extra_headers=[("Set-Cookie", cookie)])
+            return
+
+        if path == "/api/user/action":
+            user = self.get_current_user()
+            if not user:
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"error": "Sign in required"})
+                return
+            try:
+                body = self.read_json_body()
+                iid = int(body.get("internshipId"))
+                field = str(body.get("field"))
+                val = bool(body.get("value"))
+                db.set_user_action(int(user["id"]), iid, field, val)
+                self.send_json(HTTPStatus.OK, {"ok": True, "actions": db.get_user_actions(int(user["id"]))})
+            except Exception as exc:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+
+        if path == "/api/refresh":
+            result = poll_once()
+            self.send_json(HTTPStatus.OK, {"refresh": result, **get_feed_response()})
+            return
+
+        if path == "/api/backfill":
+            threading.Thread(target=backfill_all_pages, daemon=True).start()
+            self.send_json(HTTPStatus.OK, {"ok": True, "message": "Full Stipend + Free backfill started in background"})
+            return
+
+        if path == "/api/push/subscribe":
+            if not PUSH_AVAILABLE or not _vapid_keys:
+                self.send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Web Push not enabled"})
+                return
+            try:
+                body = self.read_json_body()
+                sub = body.get("subscription") or body
+                endpoint = sub.get("endpoint")
+                keys = sub.get("keys") or {}
+                if not endpoint or not keys.get("p256dh") or not keys.get("auth"):
+                    self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid push subscription"})
+                    return
+                user = self.get_current_user()
+                uid = int(user["id"]) if user else None
+                count = db.save_push_subscription(endpoint, keys["p256dh"], keys["auth"], uid)
+                self.send_json(HTTPStatus.OK, {"ok": True, "subscriberCount": count})
+            except Exception as exc:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+
+        if path == "/api/push/unsubscribe":
+            try:
+                body = self.read_json_body()
+                if body.get("endpoint"):
+                    db.delete_push_subscription(body["endpoint"])
+                self.send_json(HTTPStatus.OK, {"ok": True})
+            except Exception as exc:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+
+        if path == "/api/push/test":
+            if not PUSH_AVAILABLE or not _vapid_keys:
+                self.send_json(HTTPStatus.SERVICE_UNAVAILABLE, {"error": "Web Push not enabled"})
+                return
+            try:
+                body = self.read_json_body()
+                sub = body.get("subscription")
+                if not sub or not sub.get("endpoint"):
+                    self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Missing subscription"})
+                    return
+                ok, reason = send_push_payload(
+                    sub,
+                    {
+                        "title": "VTU Stipend Radar — Push Active!",
+                        "body": "You will now receive background alerts even when the browser is closed.",
+                        "url": "https://vtu.internyet.in/internships?internshipType=Stipend&sortBy=latest",
+                        "tag": "vtu-test",
+                        "icon": "/icon-192.png",
+                        "badge": "/icon-192.png",
+                    },
+                )
+                self.send_json(HTTPStatus.OK, {"ok": ok, "error": None if ok else reason})
+            except Exception as exc:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+
+        self.send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+
+    def do_PUT(self) -> None:
+        path = self.path.split("?", 1)[0]
+        if path == "/api/profile":
+            user = self.get_current_user()
+            if not user:
+                self.send_json(HTTPStatus.UNAUTHORIZED, {"error": "Sign in required"})
+                return
+            try:
+                body = self.read_json_body()
+                updated = db.update_user_profile(
+                    int(user["id"]),
+                    str(body.get("name") or "")[:120],
+                    str(body.get("usn") or "")[:40].upper(),
+                    str(body.get("branch") or "")[:80],
+                    str(body.get("preferred_mode") or "ALL")[:20],
+                    int(body.get("min_stipend") or 0),
+                )
+                self.send_json(HTTPStatus.OK, {"ok": True, "user": serialize_user(updated) if updated else None})
+            except Exception as exc:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
+            return
+        self.send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
+
+
+def main() -> None:
+    global _db_backend
+    ensure_png_icon()
+    _db_backend = db.init_schema()
+    init_vapid()
+    poll_once()
+    # Always sync all Stipend + Free pages automatically on server startup
+    threading.Thread(target=backfill_all_pages, daemon=True).start()
+
+    worker = threading.Thread(target=poller_loop, daemon=True)
+    worker.start()
+
+    server = ThreadingHTTPServer(("0.0.0.0", PORT), AppHandler)
+    print(f"VTU Stipend Radar running at http://localhost:{PORT}")
+    print(f"Database: {_db_backend} | Redis: {bool(db.get_redis())} | SMS: {auth.SMS_PROVIDER}")
+    print(f"Web Push enabled: {PUSH_AVAILABLE and _vapid_keys is not None}")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down...")
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
