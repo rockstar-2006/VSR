@@ -120,16 +120,16 @@
       .brand h1 { font-size: 0.92rem; }
       .top-actions .btn { padding: 6px 9px; font-size: 0.74rem; }
       #authBtn { max-width: 115px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
-      .container { padding: 12px; }
-      .deck-controls { grid-template-columns: 46px 1fr 1fr 64px; gap: 6px; }
-      .deck-controls .btn { padding: 8px 6px; font-size: 0.78rem; }
-      .deck-stage { height: 380px; }
-      .swipe-card { padding: 14px; gap: 8px; }
+      .container { padding: 14px; }
+      .deck-controls { grid-template-columns: 44px 1fr 1fr 62px; gap: 6px; }
+      .deck-controls .btn { padding: 8px 6px; font-size: 0.76rem; }
+      .deck-stage { width: calc(100% - 16px); max-width: 360px; margin: 0 auto; height: 375px; }
+      .swipe-card { padding: 14px; gap: 8px; overflow: hidden; }
       .swipe-card.back-1 { transform: translate(4px, 6px); }
       .swipe-card.back-2 { transform: translate(8px, 12px); }
-      .swipe-card h3 { font-size: 0.96rem !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-      .spec-cell { padding: 7px 9px; }
-      .spec-v { font-size: 0.78rem; }
+      .swipe-card h3 { font-size: 0.94rem !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+      .spec-cell { padding: 7px 8px; min-width: 0; }
+      .spec-v { font-size: 0.76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
     }
 
     /* Animated GSAP Splash Screen */
@@ -724,6 +724,19 @@
     }
     .toast-wrap { position: fixed; bottom: 80px; right: 18px; z-index: 90; display: flex; flex-direction: column; gap: 8px; }
     .toast { background: var(--yellow); border: var(--b); box-shadow: var(--shadow); padding: 9px 14px; border-radius: 8px; font-weight: 700; font-size: 0.82rem; }
+
+    /* Neo-Brutalist Skeleton Loader */
+    .skel {
+      background: linear-gradient(90deg, #e5e7eb 25%, #f3f4f6 50%, #e5e7eb 75%);
+      background-size: 200% 100%;
+      animation: skelShimmer 1.2s infinite linear;
+      border-radius: 6px;
+      border: 1.5px solid #d4d4d8;
+    }
+    @keyframes skelShimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
   </style>
 </head>
 <body>
@@ -1185,6 +1198,8 @@
     let knownIds = new Set();
     let firstLoadDone = false;
     let currentView = "swipe";
+    let isLoadingFeed = true;
+    let feedVisibleLimit = 24;
     let selectedMode = localStorage.getItem("vtu_pref_mode") || "ALL";
     let selectedType = "ALL";
     let quickFresh = false;
@@ -1481,8 +1496,36 @@
       }
     });
 
+    function renderSkeletonDeck() {
+      document.getElementById("deckStage").innerHTML = `
+        <div class="swipe-card front" style="cursor:default;">
+          <div style="display:flex; justify-content:space-between;"><div class="skel" style="width:110px; height:22px;"></div><div class="skel" style="width:60px; height:22px;"></div></div>
+          <div class="company-row"><div class="skel" style="width:42px; height:42px;"></div><div style="flex:1;"><div class="skel" style="width:80%; height:18px;"></div><div class="skel" style="width:55%; height:14px; margin-top:6px;"></div></div></div>
+          <div class="skel" style="width:100%; height:130px; margin-top:6px;"></div>
+          <div style="margin-top:auto; display:flex; gap:8px;"><div class="skel" style="flex:1; height:36px;"></div><div class="skel" style="flex:1; height:36px;"></div></div>
+        </div>
+      `;
+    }
+
+    function renderSkeletonFeed() {
+      const skelCard = `
+        <div class="job-card">
+          <div style="display:flex; justify-content:space-between;"><div class="skel" style="width:120px; height:20px;"></div><div class="skel" style="width:70px; height:20px;"></div></div>
+          <div class="company-row"><div class="skel" style="width:42px; height:42px;"></div><div style="flex:1;"><div class="skel" style="width:75%; height:16px;"></div><div class="skel" style="width:50%; height:12px; margin-top:6px;"></div></div></div>
+          <div class="skel" style="width:100%; height:110px;"></div>
+          <div style="display:flex; gap:8px;"><div class="skel" style="flex:1; height:34px;"></div><div class="skel" style="flex:1; height:34px;"></div></div>
+        </div>
+      `;
+      document.getElementById("feedGrid").innerHTML = skelCard.repeat(6);
+    }
+
     // Side Panels
     function renderSidePanels() {
+      if (isLoadingFeed && allItems.length === 0) {
+        document.getElementById("podiumStage").innerHTML = `<div class="skel" style="grid-column:1/-1; height:125px;"></div>`;
+        document.getElementById("podiumList").innerHTML = `<div class="boxed-row"><div class="skel" style="width:100%; height:18px;"></div></div>`.repeat(3);
+        return;
+      }
       const top3 = [...allItems].sort((a, b) => parseStipend(b.stipend) - parseStipend(a.stipend)).slice(0, 3);
       const podiumStage = document.getElementById("podiumStage");
       const podiumList = document.getElementById("podiumList");
@@ -1535,6 +1578,10 @@
     }
 
     function renderSwipeDeck() {
+      if (isLoadingFeed && allItems.length === 0) {
+        renderSkeletonDeck();
+        return;
+      }
       const stage = document.getElementById("deckStage");
       const deck = getDeckItems();
 
@@ -1733,6 +1780,10 @@
     }
 
     function renderFeed() {
+      if (isLoadingFeed && allItems.length === 0) {
+        renderSkeletonFeed();
+        return;
+      }
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
       const minStipend = Number(document.getElementById("minStipendFilter").value || 0);
       const sortBy = document.getElementById("sortFilter").value;
@@ -1754,10 +1805,23 @@
       else filtered.sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
 
       document.getElementById("countText").textContent = `${filtered.length} / ${allItems.length} shown`;
-      document.getElementById("feedGrid").innerHTML = filtered.length
-        ? filtered.map(buildCardHtml).join("")
-        : `<div class="box" style="grid-column:1/-1; padding:32px; text-align:center;">No matching internships.</div>`;
+      if (!filtered.length) {
+        document.getElementById("feedGrid").innerHTML = `<div class="box" style="grid-column:1/-1; padding:32px; text-align:center;">No matching internships.</div>`;
+        return;
+      }
+      const sliced = filtered.slice(0, feedVisibleLimit);
+      const remaining = filtered.length - sliced.length;
+      document.getElementById("feedGrid").innerHTML = sliced.map(buildCardHtml).join("") + (
+        remaining > 0
+          ? `<div style="grid-column:1/-1; text-align:center; padding:8px 0;"><button type="button" onclick="loadMoreFeed()" class="btn btn-lime">Load More (${remaining} remaining)</button></div>`
+          : ""
+      );
     }
+
+    window.loadMoreFeed = function () {
+      feedVisibleLimit += 24;
+      renderFeed();
+    };
 
     function renderSaved() {
       const list = allItems.filter((i) => savedSet.has(i.id) || appliedSet.has(i.id));
@@ -1895,11 +1959,16 @@
     });
 
     async function loadData(isManual = false) {
+      if (allItems.length === 0 || isManual) {
+        isLoadingFeed = true;
+        renderAll();
+      }
       try {
         const res = await fetch(isManual ? "/api/refresh" : "/api/internships", {
           method: isManual ? "POST" : "GET",
         });
         const data = await res.json();
+        isLoadingFeed = false;
         pollSeconds = data.poll_interval_seconds || 30;
         countdown = pollSeconds;
         allItems = data.items || [];
@@ -1947,6 +2016,7 @@
         renderAll();
         if (isManual) showToast("Refreshed!");
       } catch (err) {
+        isLoadingFeed = false;
         document.getElementById("liveBadge").className = "pill pill-coral";
         document.getElementById("liveBadge").textContent = "OFF";
       }

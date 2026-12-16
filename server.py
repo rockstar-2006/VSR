@@ -53,6 +53,7 @@ BASE_DIR = Path(__file__).resolve().parent
 PUBLIC_DIR = BASE_DIR / "public"
 DATA_DIR = BASE_DIR / "data"
 VAPID_FILE = DATA_DIR / "vapid.json"
+VAPID_PEM_FILE = DATA_DIR / "vapid_private.pem"
 
 PORT = int(os.environ.get("PORT", "8080"))
 POLL_INTERVAL_SECONDS = max(15, int(os.environ.get("POLL_INTERVAL_SECONDS", "30")))
@@ -148,7 +149,7 @@ def send_push_payload(subscription: dict[str, Any], payload: dict[str, Any]) -> 
         webpush(
             subscription_info=subscription,
             data=json.dumps(payload),
-            vapid_private_key=_vapid_keys["private_pem"],
+            vapid_private_key=str(VAPID_PEM_FILE),
             vapid_claims={"sub": VAPID_CLAIMS_SUB},
             ttl=3600,
         )
@@ -179,7 +180,23 @@ def init_vapid() -> None:
     env_pub = os.environ.get("VAPID_PUBLIC_KEY", "").strip()
     env_priv = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
     if env_pub and env_priv:
-        _vapid_keys = {"public_key": env_pub, "private_pem": env_priv}
+        env_priv = env_priv.replace("\\n", "\n").strip()
+        if "BEGIN PRIVATE KEY" in env_priv or "BEGIN EC PRIVATE KEY" in env_priv:
+            # Ensure proper PEM line breaks if pasted on one line
+            if "\n" not in env_priv:
+                env_priv = (
+                    env_priv.replace("-----BEGIN PRIVATE KEY-----", "-----BEGIN PRIVATE KEY-----\n")
+                    .replace("-----BEGIN EC PRIVATE KEY-----", "-----BEGIN EC PRIVATE KEY-----\n")
+                    .replace("-----END PRIVATE KEY-----", "\n-----END PRIVATE KEY-----")
+                    .replace("-----END EC PRIVATE KEY-----", "\n-----END EC PRIVATE KEY-----")
+                )
+            _vapid_keys = {"public_key": env_pub, "private_pem": env_priv}
+        else:
+            # Raw base64url VAPID private key string -> convert to PEM
+            v = Vapid.from_string(env_priv)
+            _vapid_keys = {"public_key": env_pub, "private_pem": v.private_pem().decode("utf-8")}
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        VAPID_PEM_FILE.write_text(_vapid_keys["private_pem"], encoding="utf-8")
         return
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -188,6 +205,7 @@ def init_vapid() -> None:
             saved = json.loads(VAPID_FILE.read_text(encoding="utf-8"))
             if saved.get("public_key") and saved.get("private_pem"):
                 _vapid_keys = saved
+                VAPID_PEM_FILE.write_text(_vapid_keys["private_pem"], encoding="utf-8")
                 return
         except Exception as exc:
             print(f"[warn] Failed to read vapid.json, regenerating: {exc}")
@@ -202,6 +220,7 @@ def init_vapid() -> None:
     private_pem = vapid.private_pem().decode("utf-8")
     _vapid_keys = {"public_key": public_b64, "private_pem": private_pem}
     VAPID_FILE.write_text(json.dumps(_vapid_keys, indent=2), encoding="utf-8")
+    VAPID_PEM_FILE.write_text(private_pem, encoding="utf-8")
 
 
 def broadcast_push(item: dict[str, Any]) -> None:
