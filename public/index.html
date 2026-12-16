@@ -938,7 +938,7 @@
             <label style="font-weight:700; font-size:0.82rem;">Mobile Number</label>
             <div class="phone-wrap">
               <span class="phone-prefix">+91</span>
-              <input id="authPhone" type="tel" maxlength="15" placeholder="9876543210" autocomplete="tel" />
+              <input id="authPhone" type="tel" inputmode="numeric" maxlength="10" placeholder="9876543210" autocomplete="tel-national" />
             </div>
 
             <div id="turnstileBox" style="min-height: 22px;"></div>
@@ -1245,8 +1245,8 @@
   <script>
     let allItems = [];
     let feedVersion = 0;
-    let pollSeconds = 30;
-    let countdown = 30;
+    let pollSeconds = 60;
+    let countdown = 60;
     let knownIds = new Set();
     let firstLoadDone = false;
     let currentView = "swipe";
@@ -2333,8 +2333,18 @@
       }
     });
 
+    const authPhoneInput = document.getElementById("authPhone");
+    authPhoneInput.addEventListener("input", () => {
+      authPhoneInput.value = authPhoneInput.value.replace(/\D/g, "").slice(0, 10);
+    });
+
     document.getElementById("sendOtpBtn").addEventListener("click", async () => {
-      const phone = document.getElementById("authPhone").value.trim();
+      const phone = authPhoneInput.value.trim();
+      if (!/^[6-9]\d{9}$/.test(phone)) {
+        showToast("Enter a valid 10-digit mobile number.");
+        authPhoneInput.focus();
+        return;
+      }
       const btn = document.getElementById("sendOtpBtn");
       btn.disabled = true;
       btn.textContent = "Sending...";
