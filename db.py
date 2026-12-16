@@ -463,13 +463,17 @@ def get_user_actions(user_id: int) -> dict[str, list[int]]:
 
 # --- Internships Persistence ---
 
-def upsert_internships(listings: list[dict[str, Any]], now_iso: str) -> list[dict[str, Any]]:
+def upsert_internships(
+    listings: list[dict[str, Any]],
+    now_iso: str,
+    force_seed: bool = False,
+) -> list[dict[str, Any]]:
     """Idempotently upsert listings; returns newly discovered non-seed items."""
     new_items: list[dict[str, Any]] = []
     if is_postgres():
         with _pg_conn() as conn, conn.cursor() as cur:
             cur.execute("SELECT COUNT(*) AS cnt FROM internships")
-            is_initial_seed = cur.fetchone()["cnt"] == 0
+            is_initial_seed = force_seed or (cur.fetchone()["cnt"] == 0)
             for item in listings:
                 iid = item.get("id")
                 if not iid:
@@ -494,7 +498,7 @@ def upsert_internships(listings: list[dict[str, Any]], now_iso: str) -> list[dic
 
     with _db_lock, _sqlite_conn() as conn:
         cnt = conn.execute("SELECT COUNT(*) AS cnt FROM internships").fetchone()["cnt"]
-        is_initial_seed = cnt == 0
+        is_initial_seed = force_seed or (cnt == 0)
         for item in listings:
             iid = item.get("id")
             if not iid:

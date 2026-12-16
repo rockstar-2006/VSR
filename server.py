@@ -257,7 +257,7 @@ def backfill_all_pages() -> dict[str, Any]:
                 pagination = (payload.get("meta") or {}).get("pagination") or {}
                 last_page = int(pagination.get("last_page") or 1)
                 if listings:
-                    db.upsert_internships(listings, now)
+                    db.upsert_internships(listings, now, force_seed=True)
                     total_saved += len(listings)
                 if kind == "Stipend" and page == 1:
                     with _poll_meta_lock:

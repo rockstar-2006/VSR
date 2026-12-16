@@ -93,14 +93,16 @@
       margin: 0 auto;
       padding: 12px 20px;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 10px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .brand-mark {
       width: 36px;
       height: 36px;
+      flex-shrink: 0;
       border: var(--b);
       border-radius: 8px;
       background: var(--lime);
@@ -108,10 +110,20 @@
       display: grid;
       place-items: center;
       font-weight: 800;
-      font-size: 1rem;
+      font-size: 0.9rem;
     }
-    .brand h1 { font-size: 1.05rem; font-weight: 800; letter-spacing: -0.02em; }
-    .brand-sub { font-size: 0.74rem; color: var(--muted); font-weight: 600; }
+    .brand h1 { font-size: 1.05rem; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+    .brand-sub { font-size: 0.72rem; color: var(--muted); font-weight: 600; }
+    .top-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    @media (max-width: 640px) {
+      .topbar-inner { padding: 10px 12px; gap: 8px; }
+      .brand h1 { font-size: 0.92rem; }
+      .top-actions .btn { padding: 6px 9px; font-size: 0.74rem; }
+      #authBtn { max-width: 115px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
+      .container { padding: 12px; }
+      .deck-controls { grid-template-columns: 46px 1fr 1fr 64px; gap: 6px; }
+      .deck-controls .btn { padding: 8px 6px; font-size: 0.78rem; }
+    }
 
     /* Segmented Tabs (Exact style of Leaderboard "Today | Last 7 days | Last 30 days") */
     .seg-tabs {
@@ -182,9 +194,10 @@
     @media (max-width: 1060px) {
       .workspace {
         grid-template-columns: 1fr;
-        max-width: 440px;
+        max-width: 100%;
         margin: 0 auto;
       }
+      .center-col { order: -1; }
     }
 
     .col-card {
