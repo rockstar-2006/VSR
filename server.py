@@ -81,10 +81,22 @@ _poll_meta: dict[str, Any] = {
     "last_poll_at": None,
     "last_error": None,
     "total_remote": 0,
+    "feed_version": 1,
 }
+_known_ids_lock = threading.Lock()
+_known_ids: set[int] = set()
+_feed_cache: list[dict[str, Any]] = []
 
 _vapid_keys: dict[str, str] | None = None
 _db_backend = "sqlite"
+
+
+def refresh_feed_cache() -> None:
+    global _feed_cache
+    items = db.get_internships(1000)
+    with _poll_meta_lock:
+        _feed_cache = items
+        _poll_meta["feed_version"] += 1
 
 
 def _write_vsr_png(icon_path: Path, size: int) -> None:
@@ -285,6 +297,10 @@ def backfill_all_pages() -> dict[str, Any]:
             except Exception as exc:
                 print(f"[warn] Backfill {kind} page {page} failed: {exc}", flush=True)
                 break
+    if total_saved > 0:
+        with _known_ids_lock:
+            _known_ids.update(db.get_all_internship_ids())
+        refresh_feed_cache()
     print(f"[info] Full backfill complete: processed {total_saved} listings", flush=True)
     return {"ok": True, "processed": total_saved}
 
@@ -292,7 +308,7 @@ def backfill_all_pages() -> dict[str, Any]:
 def poll_once() -> dict[str, Any]:
     now = utc_now_iso()
     try:
-        all_new: list[dict[str, Any]] = []
+        unseen_listings: list[dict[str, Any]] = []
         total_remote = 0
         for kind in INTERNSHIP_TYPES:
             encoded_kind = urllib.parse.quote(kind)
@@ -301,8 +317,20 @@ def poll_once() -> dict[str, Any]:
             pagination = (payload.get("meta") or {}).get("pagination") or {}
             if kind == "Stipend":
                 total_remote = pagination.get("total", len(listings))
-            new_items = db.upsert_internships(listings, now)
-            all_new.extend(new_items)
+            with _known_ids_lock:
+                for item in listings:
+                    iid = item.get("id")
+                    if iid and int(iid) not in _known_ids:
+                        unseen_listings.append(item)
+
+        # Only touch DB when brand-new IDs actually appear
+        all_new: list[dict[str, Any]] = []
+        if unseen_listings:
+            all_new = db.upsert_internships(unseen_listings, now)
+            with _known_ids_lock:
+                for item in unseen_listings:
+                    if item.get("id"):
+                        _known_ids.add(int(item["id"]))
 
         with _poll_meta_lock:
             _poll_meta["last_poll_at"] = now
@@ -327,6 +355,9 @@ def poll_once() -> dict[str, Any]:
                     )
             broadcast_push(new_item)
 
+        if unseen_listings:
+            refresh_feed_cache()
+
         return {"ok": True, "new_count": len(all_new), "total_remote": total_remote}
     except Exception as exc:
         with _poll_meta_lock:
@@ -342,13 +373,21 @@ def poller_loop() -> None:
         time.sleep(POLL_INTERVAL_SECONDS)
 
 
-def get_feed_response() -> dict[str, Any]:
+def get_feed_response(client_version: int | None = None) -> dict[str, Any]:
     with _poll_meta_lock:
         meta = dict(_poll_meta)
+        items = _feed_cache
+    if client_version is not None and client_version == meta["feed_version"]:
+        return {
+            **meta,
+            "unchanged": True,
+            "poll_interval_seconds": POLL_INTERVAL_SECONDS,
+        }
     return {
         **meta,
+        "unchanged": False,
         "poll_interval_seconds": POLL_INTERVAL_SECONDS,
-        "items": db.get_internships(500),
+        "items": items,
     }
 
 
@@ -473,7 +512,10 @@ class AppHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/internships":
-            self.send_json(HTTPStatus.OK, get_feed_response())
+            qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            cv_raw = (qs.get("version") or [None])[0]
+            client_version = int(cv_raw) if cv_raw and cv_raw.isdigit() else None
+            self.send_json(HTTPStatus.OK, get_feed_response(client_version))
             return
 
         if path.startswith("/api/internships/"):
@@ -659,8 +701,13 @@ def _startup_sync_and_poll() -> None:
     try:
         _db_backend = db.init_schema()
         print(f"Database: {_db_backend} | Redis: {bool(db.get_redis())} | SMS: {auth.SMS_PROVIDER}", flush=True)
-        # Backfill existing Stipend, Free, Paid, Paid & Stipend first so existing items stay marked as baseline
-        backfill_all_pages()
+        existing_count = db.count_internships()
+        if existing_count == 0:
+            backfill_all_pages()
+        else:
+            with _known_ids_lock:
+                _known_ids.update(db.get_all_internship_ids())
+            refresh_feed_cache()
         poll_once()
         poller_loop()
     except Exception as exc:

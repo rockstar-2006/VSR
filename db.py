@@ -538,6 +538,24 @@ def update_internship_detail(internship_id: int, detail_cache: dict[str, Any]) -
             conn.commit()
 
 
+def count_internships() -> int:
+    if is_postgres():
+        with _pg_conn() as conn, conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) AS cnt FROM internships")
+            return int(cur.fetchone()["cnt"])
+    with _db_lock, _sqlite_conn() as conn:
+        return int(conn.execute("SELECT COUNT(*) AS cnt FROM internships").fetchone()["cnt"])
+
+
+def get_all_internship_ids() -> set[int]:
+    if is_postgres():
+        with _pg_conn() as conn, conn.cursor() as cur:
+            cur.execute("SELECT id FROM internships")
+            return {int(r["id"]) for r in cur.fetchall()}
+    with _db_lock, _sqlite_conn() as conn:
+        return {int(r["id"]) for r in conn.execute("SELECT id FROM internships").fetchall()}
+
+
 def get_internships(limit: int = 100) -> list[dict[str, Any]]:
     if is_postgres():
         with _pg_conn() as conn, conn.cursor() as cur:

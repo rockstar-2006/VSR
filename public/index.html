@@ -1198,6 +1198,7 @@
 
   <script>
     let allItems = [];
+    let feedVersion = 0;
     let pollSeconds = 30;
     let countdown = 30;
     let knownIds = new Set();
@@ -1973,13 +1974,33 @@
         renderAll();
       }
       try {
-        const res = await fetch(isManual ? "/api/refresh" : "/api/internships", {
+        const url = isManual ? "/api/refresh" : `/api/internships?version=${feedVersion}`;
+        const res = await fetch(url, {
           method: isManual ? "POST" : "GET",
         });
         const data = await res.json();
         isLoadingFeed = false;
         pollSeconds = data.poll_interval_seconds || 30;
         countdown = pollSeconds;
+        if (data.feed_version) feedVersion = data.feed_version;
+
+        const liveBadge = document.getElementById("liveBadge");
+        if (data.last_error) {
+          liveBadge.className = "pill pill-coral";
+          liveBadge.textContent = "ERR";
+          document.getElementById("pollSub").textContent = data.last_error;
+        } else {
+          liveBadge.className = "pill pill-lime";
+          liveBadge.textContent = "LIVE";
+          const t = data.last_poll_at ? new Date(data.last_poll_at).toLocaleTimeString() : "just now";
+          document.getElementById("pollSub").textContent = `Checked ${t}`;
+        }
+
+        if (data.unchanged && allItems.length > 0) {
+          if (isManual) showToast("Up to date!");
+          return;
+        }
+
         allItems = data.items || [];
 
         if (firstLoadDone) {
@@ -2003,18 +2024,6 @@
         }
         knownIds = new Set(allItems.map((i) => i.id));
         firstLoadDone = true;
-
-        const liveBadge = document.getElementById("liveBadge");
-        if (data.last_error) {
-          liveBadge.className = "pill pill-coral";
-          liveBadge.textContent = "ERR";
-          document.getElementById("pollSub").textContent = data.last_error;
-        } else {
-          liveBadge.className = "pill pill-lime";
-          liveBadge.textContent = "LIVE";
-          const t = data.last_poll_at ? new Date(data.last_poll_at).toLocaleTimeString() : "just now";
-          document.getElementById("pollSub").textContent = `Checked ${t}`;
-        }
 
         document.getElementById("kpiTotal").textContent = data.total_remote ?? allItems.length;
         const freshCount = allItems.filter((i) => !i.is_initial_seed).length;
