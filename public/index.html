@@ -810,13 +810,13 @@
         </p>
         <div class="boxed-list" style="margin-top:12px;">
           <div class="boxed-row">
-            <span>🔔 Background Web Push</span>
+            <span>Phone Notification Alerts</span>
             <button id="obEnablePush" class="btn btn-lavender" style="padding:5px 12px; font-size:0.78rem;">Enable</button>
           </div>
         </div>
         <div style="display:flex; gap:10px; margin-top:16px;">
           <button id="obBack3" class="btn" style="flex:1;">Back</button>
-          <button id="obFinish" class="btn btn-lime" style="flex:2;">Launch Radar →</button>
+          <button id="obFinish" class="btn btn-lime" style="flex:2;">Finish Setup →</button>
         </div>
       </div>
     </div>
@@ -835,32 +835,32 @@
             </div>
             <span class="pill pill-lime">LIVE 24/7</span>
           </div>
-          <h1 style="font-size: 2.15rem; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em;">
-            Spot New Stipends.<br />
-            Beat the <span class="highlight-block">Capacity</span>
+          <h1 style="font-size: 2.05rem; line-height: 1.12; font-weight: 800; letter-spacing: -0.03em;">
+            Get Internship<br />
+            Alerts <span class="highlight-block">First</span>
           </h1>
           <p style="margin-top: 10px; color: var(--muted); font-size: 0.92rem; font-weight: 500;">
-            VTU InternYet hides applicant counts until you submit. Sign in to unlock live 30-second drop alerts, swipeable cards, and synced bookmarks.
+            Sign in to get instant alerts the moment new stipend or free internships are posted on VTU InternYet.
           </p>
         </div>
 
         <div class="walk-card">
           <div class="walk-tabs">
-            <button type="button" class="walk-tab active" data-walk="1">1. Live Radar</button>
-            <button type="button" class="walk-tab" data-walk="2">2. Swipe Deck</button>
-            <button type="button" class="walk-tab" data-walk="3">3. Push Alerts</button>
+            <button type="button" class="walk-tab active" data-walk="1">1. Live Alerts</button>
+            <button type="button" class="walk-tab" data-walk="2">2. Quick Swipe</button>
+            <button type="button" class="walk-tab" data-walk="3">3. Phone Push</button>
           </div>
           <div id="walkSlide1" class="walk-slide">
-            <div style="font-weight:800; font-size:0.98rem;">⚡ 30-Second Stipend Scanner</div>
-            <p style="font-size:0.84rem; color:var(--muted); margin-top:4px;">We monitor VTU InternYet's Stipend + Latest feed and record the exact <strong>Spotted Time</strong> so you apply while slots are still open.</p>
+            <div style="font-weight:800; font-size:0.98rem;">30-Second Internship Checker</div>
+            <p style="font-size:0.84rem; color:var(--muted); margin-top:4px;">We check VTU InternYet every 30 seconds and show you brand-new internships right away.</p>
           </div>
           <div id="walkSlide2" class="walk-slide hidden">
-            <div style="font-weight:800; font-size:0.98rem;">🃏 Swipe Right to Save, Left to Skip</div>
-            <p style="font-size:0.84rem; color:var(--muted); margin-top:4px;">Review stipends, duration, and live closed/open status in a fast card stack, plus a Top Stipends podium.</p>
+            <div style="font-weight:800; font-size:0.98rem;">Swipe Right to Save, Left to Skip</div>
+            <p style="font-size:0.84rem; color:var(--muted); margin-top:4px;">Check stipend, duration, and apply links quickly in a clean card view.</p>
           </div>
           <div id="walkSlide3" class="walk-slide hidden">
-            <div style="font-weight:800; font-size:0.98rem;">🔔 Background Web Push PWA</div>
-            <p style="font-size:0.84rem; color:var(--muted); margin-top:4px;">Install on Android, iPhone, or Desktop and get native push notifications even when your browser is closed.</p>
+            <div style="font-weight:800; font-size:0.98rem;">Real Phone Notifications</div>
+            <p style="font-size:0.84rem; color:var(--muted); margin-top:4px;">Install the app on your phone and get notifications in your notification bar even when closed.</p>
           </div>
         </div>
 
@@ -870,7 +870,7 @@
             <span class="pill pill-lavender">✓ Auto-Synced</span>
           </div>
           <button id="landingInstallBtn" type="button" class="btn btn-yellow" style="padding:7px 12px; font-size:0.78rem;">
-            📲 Download App (PWA)
+            Install App
           </button>
         </div>
       </div>
@@ -882,7 +882,7 @@
             <div style="font-weight:800; font-size:1.05rem;">Student Sign In</div>
             <div style="font-size:0.76rem; font-weight:600;">Phone + OTP Verification</div>
           </div>
-          <span class="pill pill-white">🔒 Secure</span>
+          <span class="pill pill-white">OTP Login</span>
         </div>
 
         <div class="auth-body">
@@ -910,7 +910,7 @@
                 <div style="font-size:0.68rem; font-weight:700; text-transform:uppercase;">Your Instant Code</div>
                 <div id="otpTicketCode" class="mono" style="font-size:1.35rem; font-weight:700; letter-spacing:0.18em;"></div>
               </div>
-              <button type="button" id="autoFillOtpBtn" class="btn btn-lime" style="padding:6px 10px; font-size:0.76rem;">Auto-Fill ⚡</button>
+              <button type="button" id="autoFillOtpBtn" class="btn btn-lime" style="padding:6px 10px; font-size:0.76rem;">Auto-Fill</button>
             </div>
             <label style="font-weight:700; font-size:0.82rem;">Enter 6-Digit OTP</label>
             <div id="otpStage" style="position:relative; min-height:140px; display:flex; align-items:center; justify-content:center;">
@@ -967,11 +967,11 @@
     <!-- Clean Single-Row Telemetry Bar -->
     <section class="telemetry">
       <div class="tele-cell" style="background: var(--lime);">
-        <span class="tele-k">Active Stipend</span>
+        <span class="tele-k">Total Listed</span>
         <span id="kpiTotal" class="tele-v mono">--</span>
       </div>
       <div class="tele-cell">
-        <span class="tele-k">Fresh (&lt; 1 hr)</span>
+        <span class="tele-k">New Today</span>
         <span id="kpiFresh" class="tele-v mono">0</span>
       </div>
       <div class="tele-cell">
@@ -1125,25 +1125,25 @@
         <div class="boxed-list" style="box-shadow: var(--shadow);">
           <div class="boxed-row">
             <div>
-              <div>🔔 Background Push Notifications</div>
-              <div id="subCountText" class="boxed-sub">Checking push status...</div>
+              <div>Phone Notifications</div>
+              <div id="subCountText" class="boxed-sub">Checking notification status...</div>
             </div>
             <button id="notifyBtn" class="btn btn-lime">Enable</button>
           </div>
           <div class="boxed-row">
-            <span>🧪 Send Test Notification</span>
+            <span>Send Test Notification</span>
             <button id="testPushBtn" class="btn">Test Push</button>
           </div>
           <div class="boxed-row">
-            <span>📲 Install as App</span>
+            <span>Install as App</span>
             <button id="installBtn2" class="btn">Install</button>
           </div>
           <div class="boxed-row">
-            <span>🔄 Sync All Pages (Stipend + Free)</span>
+            <span>Sync All Pages (Stipend + Free)</span>
             <button id="backfillBtn" class="btn btn-yellow">Sync All</button>
           </div>
           <div class="boxed-row">
-            <span>✨ Replay Onboarding</span>
+            <span>Replay Welcome Setup</span>
             <button id="replayOnboardBtn" class="btn">Replay →</button>
           </div>
         </div>
@@ -1152,10 +1152,10 @@
   </main>
 
   <nav id="appBottomNav" class="bottom-nav hidden">
-    <button class="bnav-btn active" data-view="swipe"><span>🃏</span><span>Swipe</span></button>
-    <button class="bnav-btn" data-view="feed"><span>📋</span><span>Feed</span></button>
-    <button class="bnav-btn" data-view="saved"><span>★</span><span>Saved</span></button>
-    <button class="bnav-btn" data-view="settings"><span>⚙</span><span>Alerts</span></button>
+    <button class="bnav-btn active" data-view="swipe"><span>Swipe</span></button>
+    <button class="bnav-btn" data-view="feed"><span>Feed</span></button>
+    <button class="bnav-btn" data-view="saved"><span>Saved</span></button>
+    <button class="bnav-btn" data-view="settings"><span>Settings</span></button>
   </nav>
 
   <!-- Detail Modal -->
@@ -1542,9 +1542,8 @@
         const hasExisting = allItems.some((i) => !skippedSet.has(i.id) && !savedSet.has(i.id));
         stage.innerHTML = `
           <div class="box" style="height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; background:var(--lavender);">
-            <div style="font-size:2rem;">📡</div>
-            <h3 style="margin-top:8px;">${hasExisting ? "Waiting for Brand-New Drops" : "All Caught Up"}</h3>
-            <p style="font-size:0.84rem; margin-top:4px;">${hasExisting ? "No new internships have dropped since the radar started. Checking every 30s!" : "You've reviewed all current internships."}</p>
+            <h3 style="margin-top:4px;">${hasExisting ? "No New Internships Yet" : "All Caught Up"}</h3>
+            <p style="font-size:0.84rem; margin-top:6px;">${hasExisting ? "Checking every 30 seconds for new drops." : "You have reviewed all current internships."}</p>
             ${hasExisting ? `<button onclick="showExistingInDeck()" class="btn btn-lime" style="margin-top:14px;">Browse Existing (${allItems.length})</button>` : `<button onclick="resetDeck()" class="btn btn-lime" style="margin-top:14px;">Swipe Again</button>`}
           </div>
         `;

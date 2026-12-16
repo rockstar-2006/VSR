@@ -219,8 +219,8 @@ def broadcast_push(item: dict[str, Any]) -> None:
     slug = item.get("slug") or ""
 
     payload = {
-        "title": f"New VTU Stipend: {item.get('title', 'Internship')}",
-        "body": " • ".join(p for p in [company, stipend_str, duration, mode] if p),
+        "title": f"New VTU Internship: {item.get('title', 'Internship')}",
+        "body": " - ".join(p for p in [company, stipend_str, duration, mode] if p),
         "url": f"https://vtu.internyet.in/internships/{slug}",
         "tag": f"vtu-{item.get('id')}",
         "icon": "/icon-192.png",

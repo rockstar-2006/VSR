@@ -52,7 +52,8 @@ self.addEventListener("push", (event) => {
       badge: payload.badge,
       tag: payload.tag,
       renotify: true,
-      requireInteraction: true,
+      requireInteraction: false,
+      vibrate: [200, 100, 200],
       data: { url: payload.url },
     })
   );
