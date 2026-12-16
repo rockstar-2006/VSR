@@ -610,22 +610,29 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
 
 
-def main() -> None:
+def _startup_sync_and_poll() -> None:
     global _db_backend
+    try:
+        _db_backend = db.init_schema()
+        print(f"Database: {_db_backend} | Redis: {bool(db.get_redis())} | SMS: {auth.SMS_PROVIDER}", flush=True)
+        poll_once()
+        threading.Thread(target=backfill_all_pages, daemon=True).start()
+        poller_loop()
+    except Exception as exc:
+        print(f"[error] Background worker failed: {exc}", flush=True)
+
+
+def main() -> None:
     ensure_png_icon()
-    _db_backend = db.init_schema()
     init_vapid()
-    poll_once()
-    # Always sync all Stipend + Free pages automatically on server startup
-    threading.Thread(target=backfill_all_pages, daemon=True).start()
 
-    worker = threading.Thread(target=poller_loop, daemon=True)
-    worker.start()
-
+    # Bind HTTP port immediately so Render detects the open port right away
     server = ThreadingHTTPServer(("0.0.0.0", PORT), AppHandler)
-    print(f"VTU Stipend Radar running at http://localhost:{PORT}")
-    print(f"Database: {_db_backend} | Redis: {bool(db.get_redis())} | SMS: {auth.SMS_PROVIDER}")
-    print(f"Web Push enabled: {PUSH_AVAILABLE and _vapid_keys is not None}")
+    print(f"VTU Stipend Radar running at http://0.0.0.0:{PORT}", flush=True)
+    print(f"Web Push enabled: {PUSH_AVAILABLE and _vapid_keys is not None}", flush=True)
+
+    threading.Thread(target=_startup_sync_and_poll, daemon=True).start()
+
     try:
         server.serve_forever()
     except KeyboardInterrupt:
