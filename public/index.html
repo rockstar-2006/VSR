@@ -1659,6 +1659,7 @@
       if (frontCard && window.Draggable && window.gsap) {
         Draggable.create(frontCard, {
           type: "x,y",
+          dragClickables: false,
           onDrag: function () {
             gsap.set(frontCard, { rotation: this.x * 0.045 });
             frontCard.querySelector(".stamp-save").style.opacity = Math.min(1, Math.max(0, this.x / 90));

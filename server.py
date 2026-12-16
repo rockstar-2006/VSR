@@ -279,7 +279,7 @@ def backfill_all_pages() -> dict[str, Any]:
         encoded_kind = urllib.parse.quote(kind)
         page = 1
         last_page = 1
-        while page <= last_page and page <= 30:
+        while page <= last_page and page <= 100:
             try:
                 url = LIST_API_TEMPLATE.format(page=page, itype=encoded_kind)
                 payload = fetch_json(url, timeout=15)
