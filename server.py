@@ -56,7 +56,7 @@ VAPID_FILE = DATA_DIR / "vapid.json"
 VAPID_PEM_FILE = DATA_DIR / "vapid_private.pem"
 
 PORT = int(os.environ.get("PORT", "8080"))
-POLL_INTERVAL_SECONDS = max(15, int(os.environ.get("POLL_INTERVAL_SECONDS", "30")))
+POLL_INTERVAL_SECONDS = max(15, int(os.environ.get("POLL_INTERVAL_SECONDS", "60")))
 VAPID_CLAIMS_SUB = os.environ.get("VAPID_CLAIMS_SUB", "mailto:admin@vtu-stipend-tracker.local")
 
 LIST_API_TEMPLATE = (

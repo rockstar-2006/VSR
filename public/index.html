@@ -867,8 +867,8 @@
             <button type="button" class="walk-tab" data-walk="3">3. Phone Push</button>
           </div>
           <div id="walkSlide1" class="walk-slide">
-            <div style="font-weight:800; font-size:0.98rem;">30-Second Internship Checker</div>
-            <p style="font-size:0.84rem; color:var(--muted); margin-top:4px;">We check VTU InternYet every 30 seconds and show you brand-new internships right away.</p>
+            <div style="font-weight:800; font-size:0.98rem;">60-Second Internship Checker</div>
+            <p style="font-size:0.84rem; color:var(--muted); margin-top:4px;">We check VTU InternYet every 60 seconds and show you brand-new internships right away.</p>
           </div>
           <div id="walkSlide2" class="walk-slide hidden">
             <div style="font-weight:800; font-size:0.98rem;">Swipe Right to Save, Left to Skip</div>
@@ -1601,7 +1601,7 @@
         stage.innerHTML = `
           <div class="box" style="height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; background:var(--lavender);">
             <h3 style="margin-top:4px;">${hasExisting ? "No New Internships Yet" : "All Caught Up"}</h3>
-            <p style="font-size:0.84rem; margin-top:6px;">${hasExisting ? "Checking every 30 seconds for new drops." : "You have reviewed all current internships."}</p>
+            <p style="font-size:0.84rem; margin-top:6px;">${hasExisting ? "Checking every 60 seconds for new drops." : "You have reviewed all current internships."}</p>
             ${hasExisting ? `<button onclick="showExistingInDeck()" class="btn btn-lime" style="margin-top:14px;">Browse Existing (${allItems.length})</button>` : `<button onclick="resetDeck()" class="btn btn-lime" style="margin-top:14px;">Swipe Again</button>`}
           </div>
         `;

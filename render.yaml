@@ -8,7 +8,7 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: POLL_INTERVAL_SECONDS
-        value: "30"
+        value: "60"
       - key: SMS_PROVIDER
         value: "onscreen"
       - key: DATABASE_URL
