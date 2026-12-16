@@ -120,10 +120,11 @@
       .brand h1 { font-size: 0.92rem; }
       .top-actions .btn { padding: 6px 9px; font-size: 0.74rem; }
       #authBtn { max-width: 115px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
-      .container { padding: 14px; }
-      .deck-controls { grid-template-columns: 44px 1fr 1fr 62px; gap: 6px; }
-      .deck-controls .btn { padding: 8px 6px; font-size: 0.76rem; }
-      .deck-stage { width: calc(100% - 16px); max-width: 360px; margin: 0 auto; height: 375px; }
+      .container { padding: 12px; }
+      .workspace > * { min-width: 0; width: 100%; }
+      .deck-controls { width: 100%; grid-template-columns: 40px 1fr 1fr auto; gap: 6px; }
+      .deck-controls .btn { padding: 8px 8px; font-size: 0.74rem; white-space: nowrap; }
+      .deck-stage { width: 100%; max-width: 100%; margin: 0 auto; height: 340px; }
       .swipe-card { padding: 14px; gap: 8px; overflow: hidden; }
       .swipe-card.back-1 { transform: translate(4px, 6px); }
       .swipe-card.back-2 { transform: translate(8px, 12px); }
@@ -245,6 +246,7 @@
     }
 
     .col-card {
+      min-width: 0;
       background: var(--paper);
       border: var(--b);
       border-radius: var(--r);
@@ -321,6 +323,7 @@
 
     /* Center Swipe Deck */
     .center-col {
+      min-width: 0;
       display: flex;
       flex-direction: column;
       gap: 14px;
