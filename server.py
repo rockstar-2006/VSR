@@ -89,19 +89,37 @@ _vapid_keys: dict[str, str] | None = None
 _db_backend = "sqlite"
 
 
-def ensure_png_icon() -> None:
-    """Create a crisp 192x192 Neo-Brutalist #D7FF00 PNG icon for Web Push & PWA."""
-    icon_path = PUBLIC_DIR / "icon-192.png"
-    if icon_path.is_file():
-        return
-    PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
-    w, h = 192, 192
+def _write_vsr_png(icon_path: Path, size: int) -> None:
+    """Write a crisp Neo-Brutalist #D7FF00 PNG with black border & bold 'V' emblem."""
+    w = h = size
+    border_w = max(8, size // 16)
+    stroke_w = max(10, size // 11)
+
+    # V-shape vertices normalized to [0, size]
+    ax, ay = size * 0.27, size * 0.28
+    bx, by = size * 0.50, size * 0.74
+    cx, cy = size * 0.73, size * 0.28
+
+    def dist_seg(px: float, py: float, x1: float, y1: float, x2: float, y2: float) -> float:
+        vx, vy = x2 - x1, y2 - y1
+        wx, wy = px - x1, py - y1
+        c1 = vx * wx + vy * wy
+        if c1 <= 0:
+            return ((px - x1) ** 2 + (py - y1) ** 2) ** 0.5
+        c2 = vx * vx + vy * vy
+        if c2 <= c1:
+            return ((px - x2) ** 2 + (py - y2) ** 2) ** 0.5
+        t = c1 / c2
+        projx, projy = x1 + t * vx, y1 + t * vy
+        return ((px - projx) ** 2 + (py - projy) ** 2) ** 0.5
+
     raw = bytearray()
     for y in range(h):
-        raw.append(0)  # filter type 0
+        raw.append(0)
         for x in range(w):
-            border = x < 12 or x >= w - 12 or y < 12 or y >= h - 12
-            if border:
+            is_border = x < border_w or x >= w - border_w or y < border_w or y >= h - border_w
+            is_v = dist_seg(x, y, ax, ay, bx, by) <= stroke_w or dist_seg(x, y, bx, by, cx, cy) <= stroke_w
+            if is_border or is_v:
                 raw.extend((17, 17, 17, 255))  # #111111
             else:
                 raw.extend((215, 255, 0, 255))  # #D7FF00
@@ -112,6 +130,13 @@ def ensure_png_icon() -> None:
     ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
     png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(bytes(raw), 9)) + chunk(b"IEND", b"")
     icon_path.write_bytes(png)
+
+
+def ensure_png_icon() -> None:
+    """Create crisp 192x192 and 512x512 Neo-Brutalist VSR PNG icons for Web Push & PWA."""
+    PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
+    _write_vsr_png(PUBLIC_DIR / "icon-192.png", 192)
+    _write_vsr_png(PUBLIC_DIR / "icon-512.png", 512)
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
