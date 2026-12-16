@@ -1648,8 +1648,8 @@
             </div>
 
             <div style="margin-top:auto; display:flex; gap:8px;">
-              <button type="button" class="btn inspect-btn" style="flex:1;" data-slug="${escapeHtml(item.slug)}">Live Status</button>
-              <a class="btn btn-lime" style="flex:1;" href="https://vtu.internyet.in/internships/${encodeURIComponent(item.slug)}" target="_blank" rel="noopener">Apply ↗</a>
+              <button type="button" data-clickable="true" class="btn inspect-btn" style="flex:1;" data-slug="${escapeHtml(item.slug)}">Live Status</button>
+              <a data-clickable="true" class="btn btn-lime" style="flex:1;" href="https://vtu.internyet.in/internships/${encodeURIComponent(item.slug)}" target="_blank" rel="noopener">Apply ↗</a>
             </div>
           </div>
         `;
@@ -1660,6 +1660,7 @@
         Draggable.create(frontCard, {
           type: "x,y",
           dragClickables: false,
+          clickableTest: (el) => Boolean(el && el.closest && el.closest("a, button")),
           onDrag: function () {
             gsap.set(frontCard, { rotation: this.x * 0.045 });
             frontCard.querySelector(".stamp-save").style.opacity = Math.min(1, Math.max(0, this.x / 90));

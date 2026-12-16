@@ -606,6 +606,7 @@ class AppHandler(BaseHTTPRequestHandler):
 
         if path == "/api/refresh":
             result = poll_once()
+            refresh_feed_cache()
             self.send_json(HTTPStatus.OK, {"refresh": result, **get_feed_response()})
             return
 
