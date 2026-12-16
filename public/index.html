@@ -1719,11 +1719,12 @@
     };
 
     window.resetDeck = function () {
+      includeExistingInDeck = false;
       skippedSet.clear();
       swipeHistory = [];
       persistSets();
       renderSwipeDeck();
-      showToast("Deck reset!");
+      showToast("Deck reset to New Only!");
     };
 
     document.getElementById("btnSkip").addEventListener("click", () => completeSwipe(document.querySelector(".swipe-card.front"), "skip"));
