@@ -1664,12 +1664,8 @@
     }
 
     // Swipe Deck
-    let includeExistingInDeck = false;
     function getDeckItems() {
-      const base = allItems.filter((i) => !skippedSet.has(i.id) && !savedSet.has(i.id));
-      const liveOnly = base.filter((i) => !i.is_initial_seed);
-      if (liveOnly.length > 0 || includeExistingInDeck) return includeExistingInDeck ? base : liveOnly;
-      return [];
+      return allItems.filter((i) => !skippedSet.has(i.id) && !savedSet.has(i.id) && !i.is_initial_seed);
     }
 
     function renderSwipeDeck() {
@@ -1681,12 +1677,10 @@
       const deck = getDeckItems();
 
       if (deck.length === 0) {
-        const hasExisting = allItems.some((i) => !skippedSet.has(i.id) && !savedSet.has(i.id));
         stage.innerHTML = `
           <div class="box" style="height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; text-align:center; background:var(--lavender);">
-            <h3 style="margin-top:4px;">${hasExisting ? "No New Internships Yet" : "All Caught Up"}</h3>
-            <p style="font-size:0.84rem; margin-top:6px;">${hasExisting ? "Checking every 60 seconds for new drops." : "You have reviewed all current internships."}</p>
-            ${hasExisting ? `<button onclick="showExistingInDeck()" class="btn btn-lime" style="margin-top:14px;">Browse Existing (${allItems.length})</button>` : `<button onclick="resetDeck()" class="btn btn-lime" style="margin-top:14px;">Swipe Again</button>`}
+            <h3 style="margin-top:4px;">No New Internships Yet</h3>
+            <p style="font-size:0.84rem; margin-top:6px;">Checking every 60 seconds for new drops. Enable Phone Notifications in Settings to get alerted automatically.</p>
           </div>
         `;
         return;
@@ -1797,13 +1791,7 @@
       }
     }
 
-    window.showExistingInDeck = function () {
-      includeExistingInDeck = true;
-      renderSwipeDeck();
-    };
-
     window.resetDeck = function () {
-      includeExistingInDeck = false;
       skippedSet.clear();
       swipeHistory = [];
       persistSets();
