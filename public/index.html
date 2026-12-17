@@ -489,7 +489,7 @@
     /* Feed View */
     .toolbar { padding: 14px; margin-bottom: 16px; display: flex; flex-direction: column; gap: 10px; }
     .toolbar-row { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; }
-    @media (max-width: 720px) { .toolbar-row { grid-template-columns: 1fr; } }
+    @media (max-width: 720px) { .toolbar-row { grid-template-columns: 1fr !important; } }
     .nb-input, .nb-select {
       width: 100%;
       padding: 9px 12px;
@@ -1099,8 +1099,15 @@
     <!-- VIEW 2: ALL FEED -->
     <section id="view-feed" class="view-pane hidden">
       <div class="box toolbar">
-        <div class="toolbar-row">
+        <div class="toolbar-row" style="grid-template-columns: 1.6fr 1fr 1fr 1fr;">
           <input id="searchInput" class="nb-input" type="search" placeholder="Search role, company, city..." />
+          <select id="branchFilter" class="nb-select">
+            <option value="ALL">All Branches</option>
+            <option value="CS">CS / IT / Software</option>
+            <option value="AI">AI / ML / Data</option>
+            <option value="ECE">ECE / EEE / Embedded</option>
+            <option value="MECH">Mech / Civil / CAD</option>
+          </select>
           <select id="minStipendFilter" class="nb-select">
             <option value="0">Any Stipend</option>
             <option value="3000">₹3,000+ / mo</option>
@@ -1651,15 +1658,22 @@
       document.getElementById("savedCountPill").textContent = savedSet.size;
       const recentSaved = allItems.filter((i) => savedSet.has(i.id)).slice(0, 3);
       document.getElementById("recentSavedList").innerHTML = recentSaved.length
-        ? recentSaved.map((item) => `
+        ? recentSaved.map((item) => {
+            const sNum = parseStipend(item.stipend);
+            const fNum = parseStipend(item.fee);
+            const payLabel = item.type === "Paid" && fNum > 0
+              ? `Fee ₹${fNum.toLocaleString("en-IN")}`
+              : sNum > 0 ? `₹${sNum.toLocaleString("en-IN")}/mo` : (item.type || "Free");
+            return `
             <div class="boxed-row">
               <div style="min-width:0;">
                 <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(item.title)}</div>
-                <div class="boxed-sub">₹${parseStipend(item.stipend).toLocaleString("en-IN")}/mo • ${escapeHtml(item.work_mode || "")}</div>
+                <div class="boxed-sub">${escapeHtml(payLabel)} • ${escapeHtml(item.work_mode || "")}</div>
               </div>
               <a class="btn btn-lime" style="padding:4px 8px; font-size:0.72rem;" href="https://vtu.internyet.in/internships/${encodeURIComponent(item.slug)}" target="_blank" rel="noopener">↗</a>
             </div>
-          `).join("")
+          `;
+          }).join("")
         : `<div class="boxed-row"><span class="boxed-sub">Swipe right ★ to save roles here.</span></div>`;
     }
 
@@ -1868,12 +1882,20 @@
       `;
     }
 
+    const BRANCH_KEYWORDS = {
+      CS: ["software", "full stack", "fullstack", "backend", "frontend", "web", "react", "node", "java", "python", "flutter", "android", "ios", "cloud", "devops", "cyber", "testing", "qa", "ui", "ux", "app developer", "computer"],
+      AI: ["ai", "ml", "machine learning", "data", "analytics", "deep learning", "nlp", "llm", "generative", "databricks", "quantum"],
+      ECE: ["ece", "eee", "electronics", "embedded", "iot", "vlsi", "pcb", "arduino", "esp32", "raspberry", "firmware", "hardware", "electrical", "automation", "robotics"],
+      MECH: ["mechanical", "civil", "cad", "autocad", "solidworks", "catia", "manufacturing", "geometric", "structural", "design engineer"],
+    };
+
     function renderFeed() {
       if (isLoadingFeed && allItems.length === 0) {
         renderSkeletonFeed();
         return;
       }
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const branch = document.getElementById("branchFilter").value;
       const minStipend = Number(document.getElementById("minStipendFilter").value || 0);
       const sortBy = document.getElementById("sortFilter").value;
 
@@ -1881,7 +1903,16 @@
         const t = (item.title || "").toLowerCase();
         const c = (item.company?.name || "").toLowerCase();
         const city = (item.city?.name || "").toLowerCase();
-        if (q && !t.includes(q) && !c.includes(q) && !city.includes(q)) return false;
+        const desc = (item.description || "").toLowerCase();
+        const skills = (item.detail_cache?.skills || []).join(" ").toLowerCase();
+        const cats = (item.detail_cache?.categories || []).join(" ").toLowerCase();
+        const hay = `${t} ${desc} ${skills} ${cats}`;
+
+        if (q && !t.includes(q) && !c.includes(q) && !city.includes(q) && !skills.includes(q)) return false;
+        if (branch !== "ALL") {
+          const kws = BRANCH_KEYWORDS[branch] || [];
+          if (!kws.some((k) => hay.includes(k))) return false;
+        }
         if (selectedType !== "ALL" && item.type !== selectedType) return false;
         if (selectedMode !== "ALL" && item.work_mode !== selectedMode) return false;
         if (minStipend > 0 && parseStipend(item.stipend) < minStipend) return false;
@@ -1960,7 +1991,7 @@
       }
     });
 
-    ["searchInput", "minStipendFilter", "sortFilter"].forEach((id) => {
+    ["searchInput", "branchFilter", "minStipendFilter", "sortFilter"].forEach((id) => {
       document.getElementById(id).addEventListener("input", renderFeed);
       document.getElementById(id).addEventListener("change", renderFeed);
     });

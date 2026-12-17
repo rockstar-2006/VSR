@@ -93,7 +93,7 @@ _db_backend = "sqlite"
 
 def refresh_feed_cache() -> None:
     global _feed_cache
-    items = db.get_internships(1000)
+    items = db.get_internships(2500)
     with _poll_meta_lock:
         _feed_cache = items
         _poll_meta["feed_version"] += 1
@@ -275,6 +275,7 @@ def backfill_all_pages() -> dict[str, Any]:
     """Fetch all pages of Stipend, Free, Paid, and Paid & Stipend into DB as existing baseline."""
     now = utc_now_iso()
     total_saved = 0
+    total_remote = 0
     for kind in INTERNSHIP_TYPES:
         encoded_kind = urllib.parse.quote(kind)
         page = 1
@@ -286,17 +287,19 @@ def backfill_all_pages() -> dict[str, Any]:
                 listings = payload.get("data") or []
                 pagination = (payload.get("meta") or {}).get("pagination") or {}
                 last_page = int(pagination.get("last_page") or 1)
+                if page == 1:
+                    total_remote += int(pagination.get("total") or len(listings))
                 if listings:
                     db.upsert_internships(listings, now, force_seed=True)
                     total_saved += len(listings)
-                if kind == "Stipend" and page == 1:
-                    with _poll_meta_lock:
-                        _poll_meta["total_remote"] = pagination.get("total", len(listings))
                 page += 1
                 time.sleep(0.2)
             except Exception as exc:
                 print(f"[warn] Backfill {kind} page {page} failed: {exc}", flush=True)
                 break
+    if total_remote > 0:
+        with _poll_meta_lock:
+            _poll_meta["total_remote"] = total_remote
     if total_saved > 0:
         with _known_ids_lock:
             _known_ids.update(db.get_all_internship_ids())
@@ -315,8 +318,7 @@ def poll_once() -> dict[str, Any]:
             payload = fetch_json(LIST_API_TEMPLATE.format(page=1, itype=encoded_kind), timeout=15)
             listings = payload.get("data") or []
             pagination = (payload.get("meta") or {}).get("pagination") or {}
-            if kind == "Stipend":
-                total_remote = pagination.get("total", len(listings))
+            total_remote += int(pagination.get("total") or len(listings))
             with _known_ids_lock:
                 for item in listings:
                     iid = item.get("id")
