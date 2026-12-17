@@ -2071,8 +2071,13 @@
         });
         const data = await res.json();
         isLoadingFeed = false;
-        pollSeconds = data.poll_interval_seconds || 30;
-        countdown = pollSeconds;
+        pollSeconds = data.poll_interval_seconds || 60;
+        if (data.last_poll_at) {
+          const elapsed = Math.max(0, Math.floor((Date.now() - Date.parse(data.last_poll_at)) / 1000));
+          countdown = Math.max(1, pollSeconds - (elapsed % pollSeconds));
+        } else {
+          countdown = pollSeconds;
+        }
         if (data.feed_version) feedVersion = data.feed_version;
 
         const liveBadge = document.getElementById("liveBadge");
