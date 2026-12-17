@@ -1328,6 +1328,15 @@
       setTimeout(() => el.remove(), 2800);
     }
 
+    function getTodayIst() {
+      return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    }
+
+    function isDeadlineExpired(deadline) {
+      if (!deadline || !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return false;
+      return getTodayIst() > deadline;
+    }
+
     function formatAge(isoStr, isInitialSeed) {
       if (isInitialSeed) {
         return { text: "EXISTING • Listed Earlier", cls: "pill-white", mins: 9999 };
@@ -1679,7 +1688,14 @@
 
     // Swipe Deck
     function getDeckItems() {
-      return allItems.filter((i) => !skippedSet.has(i.id) && !savedSet.has(i.id) && !i.is_initial_seed);
+      return allItems.filter((i) =>
+        !skippedSet.has(i.id) &&
+        !savedSet.has(i.id) &&
+        !i.is_initial_seed &&
+        !i.company?.is_under_scrutiny &&
+        !isDeadlineExpired(i.deadline) &&
+        i.detail_cache?.is_closed_or_removed !== true
+      );
     }
 
     function renderSwipeDeck() {
@@ -1710,13 +1726,17 @@
         const city = item.city?.name || "Any / Remote";
         const vacancy = item.total_positions != null ? item.total_positions : "Not specified";
 
+        const isScrutiny = item.company?.is_under_scrutiny === true;
         return `
           <div class="swipe-card ${backCls}" data-id="${item.id}" data-slug="${escapeHtml(item.slug)}">
             <div class="stamp stamp-save">SAVE ★</div>
             <div class="stamp stamp-skip">SKIP ✕</div>
 
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <span class="pill ${age.cls}">${escapeHtml(age.text)}</span>
+              <div style="display:flex; flex-wrap:wrap; gap:5px;">
+                <span class="pill ${age.cls}">${escapeHtml(age.text)}</span>
+                ${isScrutiny ? `<span class="pill pill-coral">Under Scrutiny</span>` : ""}
+              </div>
               ${item.is_job_offer ? `<span class="pill pill-lavender">Job Offer</span>` : `<span class="pill pill-yellow">#${item.id}</span>`}
             </div>
 
@@ -1741,7 +1761,7 @@
 
             <div style="margin-top:auto; display:flex; gap:8px;">
               <button type="button" data-clickable="true" class="btn inspect-btn" style="flex:1;" data-slug="${escapeHtml(item.slug)}">Live Status</button>
-              <a data-clickable="true" class="btn btn-lime" style="flex:1;" href="https://vtu.internyet.in/internships/${encodeURIComponent(item.slug)}" target="_blank" rel="noopener">Apply ↗</a>
+              <a data-clickable="true" class="btn ${isScrutiny ? "btn-peach" : "btn-lime"}" style="flex:1;" href="https://vtu.internyet.in/internships/${encodeURIComponent(item.slug)}" target="_blank" rel="noopener">${isScrutiny ? "Scrutiny ↗" : "Apply ↗"}</a>
             </div>
           </div>
         `;
@@ -1834,6 +1854,9 @@
       const isSaved = savedSet.has(item.id);
       const isApplied = appliedSet.has(item.id);
       const closed = item.detail_cache?.is_closed_or_removed === true;
+      const isScrutiny = item.company?.is_under_scrutiny === true;
+      const isExpired = isDeadlineExpired(item.deadline);
+      const notAvailable = closed || isScrutiny || isExpired;
       const stipendNum = parseStipend(item.stipend);
       const feeNum = parseStipend(item.fee);
       const stipend = item.type === "Paid" && feeNum > 0
@@ -1847,6 +1870,8 @@
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
             <div style="display:flex; flex-wrap:wrap; gap:5px;">
               <span class="pill ${closed ? "pill-coral" : age.cls}">${closed ? "Closed" : escapeHtml(age.text)}</span>
+              ${isExpired ? `<span class="pill pill-coral">Deadline Passed</span>` : ""}
+              ${isScrutiny ? `<span class="pill pill-coral">Under Scrutiny</span>` : ""}
               ${item.is_job_offer ? `<span class="pill pill-lavender">Job Offer</span>` : ""}
               ${isApplied ? `<span class="pill pill-yellow">Applied</span>` : ""}
             </div>
@@ -1876,7 +1901,10 @@
 
           <div style="margin-top:auto; display:flex; gap:8px;">
             <button type="button" class="btn inspect-btn" style="flex:1;" data-slug="${escapeHtml(item.slug)}">Live Status</button>
-            <a class="btn btn-lime" style="flex:1;" href="https://vtu.internyet.in/internships/${encodeURIComponent(item.slug)}" target="_blank" rel="noopener">Apply ↗</a>
+            ${notAvailable
+              ? `<button type="button" class="btn" disabled style="flex:1; background:#e4e4e7;">${closed ? "Closed" : isScrutiny ? "Under Scrutiny" : "Not Available"}</button>`
+              : `<a class="btn btn-lime" style="flex:1;" href="https://vtu.internyet.in/internships/${encodeURIComponent(item.slug)}" target="_blank" rel="noopener">Apply ↗</a>`
+            }
           </div>
         </article>
       `;
