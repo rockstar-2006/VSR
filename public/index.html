@@ -1337,6 +1337,15 @@
       return getTodayIst() > deadline;
     }
 
+    function toIstDate(isoStr) {
+      if (!isoStr) return "";
+      return new Date(isoStr).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    }
+
+    function isSpottedToday(item) {
+      return !item.is_initial_seed && toIstDate(item.first_seen_at) === getTodayIst();
+    }
+
     function formatAge(isoStr, isInitialSeed) {
       if (isInitialSeed) {
         return { text: "EXISTING • Listed Earlier", cls: "pill-white", mins: 9999 };
@@ -1344,10 +1353,13 @@
       if (!isoStr) return { text: "Unknown", cls: "pill-white", mins: 9999 };
       const mins = Math.max(0, Math.floor((Date.now() - Date.parse(isoStr)) / 60000));
       const exactTime = new Date(isoStr).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const exactDate = new Date(isoStr).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
       if (mins < 1) return { text: `LIVE NEW • ${exactTime} (Just now)`, cls: "pill-lime", mins };
       if (mins < 60) return { text: `LIVE NEW • ${exactTime} (${mins}m ago)`, cls: "pill-lime", mins };
-      const hrs = Math.floor(mins / 60);
-      return { text: `Spotted ${exactTime} (${hrs}h ago)`, cls: "pill-yellow", mins };
+      if (toIstDate(isoStr) === getTodayIst()) {
+        return { text: `Today • ${exactTime} (${Math.floor(mins / 60)}h ago)`, cls: "pill-yellow", mins };
+      }
+      return { text: `Spotted ${exactDate} • ${exactTime}`, cls: "pill-white", mins };
     }
 
     // Onboarding
@@ -1691,7 +1703,7 @@
       return allItems.filter((i) =>
         !skippedSet.has(i.id) &&
         !savedSet.has(i.id) &&
-        !i.is_initial_seed &&
+        isSpottedToday(i) &&
         !i.company?.is_under_scrutiny &&
         !isDeadlineExpired(i.deadline) &&
         i.detail_cache?.is_closed_or_removed !== true
@@ -2169,7 +2181,12 @@
         firstLoadDone = true;
 
         document.getElementById("kpiTotal").textContent = data.total_remote ?? allItems.length;
-        const freshCount = allItems.filter((i) => !i.is_initial_seed).length;
+        const freshCount = allItems.filter((i) =>
+          isSpottedToday(i) &&
+          !i.company?.is_under_scrutiny &&
+          !isDeadlineExpired(i.deadline) &&
+          i.detail_cache?.is_closed_or_removed !== true
+        ).length;
         document.getElementById("kpiFresh").textContent = freshCount;
         const maxStipend = allItems
           .filter((i) => i.type === "Stipend" && !i.company?.is_under_scrutiny)
