@@ -1734,7 +1734,12 @@
         const backCls = isFront ? "front" : idx === visible.length - 2 ? "back-1" : "back-2";
         const age = formatAge(item.first_seen_at, item.is_initial_seed);
         const stipendNum = parseStipend(item.stipend);
-        const stipend = stipendNum > 0 ? `₹${stipendNum.toLocaleString("en-IN")}/mo` : "Stipend";
+        const feeNum = parseStipend(item.fee);
+        const stipend = item.type === "Paid" && feeNum > 0
+          ? `Fee ₹${feeNum.toLocaleString("en-IN")}`
+          : stipendNum > 0
+            ? `₹${stipendNum.toLocaleString("en-IN")}/mo`
+            : (item.type === "Free" ? "None (Free)" : "Not specified");
         const city = item.city?.name || "Any / Remote";
         const vacancy = item.total_positions != null ? item.total_positions : "Not specified";
 
@@ -1873,7 +1878,9 @@
       const feeNum = parseStipend(item.fee);
       const stipend = item.type === "Paid" && feeNum > 0
         ? `Fee ₹${feeNum.toLocaleString("en-IN")}`
-        : stipendNum > 0 ? `₹${stipendNum.toLocaleString("en-IN")}/mo` : (item.type || "N/A");
+        : stipendNum > 0
+          ? `₹${stipendNum.toLocaleString("en-IN")}/mo`
+          : (item.type === "Free" ? "None (Free)" : "Not specified");
       const vacancy = item.total_positions != null ? item.total_positions : "Not specified";
       const city = item.city?.name || "Any / Remote";
 
