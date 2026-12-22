@@ -921,6 +921,9 @@
             Install App
           </button>
         </div>
+        <div style="font-size:0.72rem; color:var(--muted); line-height:1.4; border-top:1.5px solid #e4e4e7; padding-top:8px;">
+          Independent student project built to help VTU peers discover listings faster. Not affiliated with VTU or InternYet. All applications happen directly on <strong>vtu.internyet.in</strong>.
+        </div>
       </div>
 
       <!-- Right: Unique Phone + 6-Digit OTP + CAPTCHA Card -->
@@ -1205,8 +1208,9 @@
             <button id="replayOnboardBtn" class="btn">Replay →</button>
           </div>
         </div>
-        <div style="text-align:center; padding:8px 0; font-size:0.76rem; color:var(--muted); font-weight:700;">
-          VSR — VTU Stipend Radar • Built by Bhushan
+        <div style="text-align:center; padding:8px 0; font-size:0.74rem; color:var(--muted); font-weight:600; line-height:1.45;">
+          <strong>VSR — VTU Stipend Radar • Built by Bhushan</strong><br />
+          Independent student project. Not affiliated with VTU or InternYet. All applications happen directly on vtu.internyet.in.
         </div>
       </div>
     </section>
@@ -2223,13 +2227,20 @@
       }
     }
 
-    document.getElementById("refreshBtn").addEventListener("click", async () => {
-      const btn = document.getElementById("refreshBtn");
-      btn.disabled = true;
-      btn.textContent = "...";
+    let manualRefreshUsed = sessionStorage.getItem("vsr_refreshed") === "1";
+    const refreshBtnEl = document.getElementById("refreshBtn");
+    if (manualRefreshUsed) {
+      refreshBtnEl.disabled = true;
+      refreshBtnEl.textContent = "Synced ✓";
+    }
+    refreshBtnEl.addEventListener("click", async () => {
+      if (manualRefreshUsed) return;
+      refreshBtnEl.disabled = true;
+      refreshBtnEl.textContent = "...";
       await loadData(true);
-      btn.disabled = false;
-      btn.textContent = "Refresh";
+      manualRefreshUsed = true;
+      sessionStorage.setItem("vsr_refreshed", "1");
+      refreshBtnEl.textContent = "Synced ✓";
     });
 
     // Animated Splash Screen

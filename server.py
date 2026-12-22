@@ -56,7 +56,7 @@ VAPID_FILE = DATA_DIR / "vapid.json"
 VAPID_PEM_FILE = DATA_DIR / "vapid_private.pem"
 
 PORT = int(os.environ.get("PORT", "8080"))
-POLL_INTERVAL_SECONDS = max(15, int(os.environ.get("POLL_INTERVAL_SECONDS", "60")))
+POLL_INTERVAL_SECONDS = max(30, int(os.environ.get("POLL_INTERVAL_SECONDS", "120")))
 VAPID_CLAIMS_SUB = os.environ.get("VAPID_CLAIMS_SUB", "mailto:admin@vtu-stipend-tracker.local")
 
 LIST_API_TEMPLATE = (
@@ -86,6 +86,10 @@ _poll_meta: dict[str, Any] = {
 _known_ids_lock = threading.Lock()
 _known_ids: set[int] = set()
 _feed_cache: list[dict[str, Any]] = []
+
+_refresh_lock = threading.Lock()
+_refresh_used: dict[str, float] = {}  # user/ip -> timestamp of manual refresh
+REFRESH_COOLDOWN_SECONDS = 600  # 1 manual refresh per 10 mins per user/IP
 
 _vapid_keys: dict[str, str] | None = None
 _db_backend = "sqlite"
@@ -441,6 +445,9 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
         if extra_headers:
             for k, v in extra_headers:
                 self.send_header(k, v)
@@ -620,6 +627,23 @@ class AppHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/refresh":
+            user = self.get_current_user()
+            ip = self.headers.get("X-Forwarded-For", self.client_address[0]).split(",")[0].strip()
+            actor_key = f"u:{user['id']}" if user else f"ip:{ip}"
+            now_ts = time.time()
+            with _refresh_lock:
+                last_ts = _refresh_used.get(actor_key, 0.0)
+                if now_ts - last_ts < REFRESH_COOLDOWN_SECONDS:
+                    self.send_json(
+                        HTTPStatus.TOO_MANY_REQUESTS,
+                        {
+                            "ok": False,
+                            "error": "Manual refresh limit reached (1 per 10 mins). Auto-updates run in the background.",
+                            **get_feed_response(),
+                        },
+                    )
+                    return
+                _refresh_used[actor_key] = now_ts
             result = poll_once()
             refresh_feed_cache()
             self.send_json(HTTPStatus.OK, {"refresh": result, **get_feed_response()})

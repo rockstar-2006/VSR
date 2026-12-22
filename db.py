@@ -155,6 +155,11 @@ def init_schema() -> str:
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
             """,
+            "ALTER TABLE users ENABLE ROW LEVEL SECURITY",
+            "ALTER TABLE otp_codes ENABLE ROW LEVEL SECURITY",
+            "ALTER TABLE internships ENABLE ROW LEVEL SECURITY",
+            "ALTER TABLE user_internship_actions ENABLE ROW LEVEL SECURITY",
+            "ALTER TABLE push_subscriptions ENABLE ROW LEVEL SECURITY",
         ]
         with _pg_conn() as conn:
             with conn.cursor() as cur:
