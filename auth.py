@@ -185,7 +185,7 @@ def request_otp(raw_phone: str, turnstile_token: str, remote_ip: str = "") -> tu
 
     if SMS_PROVIDER in ("onscreen", "console"):
         print(f"\n[OTP] Phone: {phone} -> Code: {otp} (valid 5 mins)\n")
-        return True, "Instant verification code generated!", otp
+        return True, "Your 6-digit OTP is ready!", otp
 
     ok_sms, sms_msg = send_sms_otp(phone, otp)
     if not ok_sms:
