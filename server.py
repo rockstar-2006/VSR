@@ -240,15 +240,28 @@ def broadcast_push(item: dict[str, Any]) -> None:
         return
 
     company = (item.get("company") or {}).get("name") or "Company"
+    itype = item.get("type") or ""
     stipend = item.get("stipend")
-    stipend_str = f"₹{int(float(stipend)):,}/mo" if stipend else "Stipend"
+    fee = item.get("fee")
+    if itype == "Paid" and fee:
+        try:
+            pay_str = f"Paid (Fee Rs. {int(float(fee)):,})"
+        except Exception:
+            pay_str = "Paid"
+    elif stipend and float(str(stipend).replace(",", "") or 0) > 0:
+        pay_str = f"Stipend Rs. {int(float(str(stipend).replace(',', ''))):,}/mo"
+    elif itype == "Free":
+        pay_str = "Free (No Stipend)"
+    else:
+        pay_str = itype or "Internship"
+
     duration = item.get("duration") or ""
     mode = item.get("work_mode") or ""
     slug = item.get("slug") or ""
 
     payload = {
         "title": f"New VTU Internship: {item.get('title', 'Internship')}",
-        "body": " - ".join(p for p in [company, stipend_str, duration, mode] if p),
+        "body": " - ".join(p for p in [company, pay_str, duration, mode] if p),
         "url": f"https://vtu.internyet.in/internships/{slug}",
         "tag": f"vtu-{item.get('id')}",
         "icon": "/icon-192.png",

@@ -1930,11 +1930,24 @@
     }
 
     const BRANCH_KEYWORDS = {
-      CS: ["software", "full stack", "fullstack", "backend", "frontend", "web", "react", "node", "java", "python", "flutter", "android", "ios", "cloud", "devops", "cyber", "testing", "qa", "ui", "ux", "app developer", "computer"],
-      AI: ["ai", "ml", "machine learning", "data", "analytics", "deep learning", "nlp", "llm", "generative", "databricks", "quantum"],
-      ECE: ["ece", "eee", "electronics", "embedded", "iot", "vlsi", "pcb", "arduino", "esp32", "raspberry", "firmware", "hardware", "electrical", "automation", "robotics"],
-      MECH: ["mechanical", "civil", "cad", "autocad", "solidworks", "catia", "manufacturing", "geometric", "structural", "design engineer"],
+      CS: ["software", "full stack", "fullstack", "full stcak", "backend", "frontend", "web development", "web developer", "react", "node", "java", "python", "flutter", "android", "ios", "cloud", "devops", "cyber", "testing", "qa", "ui/ux", "ui ux", "app developer", "computer science", "cse", "ise"],
+      AI: ["ai", "ml", "ai/ml", "machine learning", "data science", "data analytics", "data engineer", "deep learning", "nlp", "llm", "generative ai", "gen ai", "databricks", "quantum"],
+      ECE: ["ece", "eee", "electronics", "embedded", "iot", "vlsi", "pcb", "arduino", "esp32", "raspberry", "firmware", "hardware", "electrical", "robotics", "verilog", "microcontroller"],
+      MECH: ["mechanical", "civil", "cad", "autocad", "solidworks", "catia", "manufacturing", "structural", "construction"],
     };
+
+    function matchesBranch(item, branch) {
+      if (branch === "ALL") return true;
+      const kws = BRANCH_KEYWORDS[branch] || [];
+      const t = item.title || "";
+      const skills = (item.detail_cache?.skills || []).join(" ");
+      const cats = (item.detail_cache?.categories || []).join(" ");
+      const hay = `${t} ${skills} ${cats}`;
+      return kws.some((k) => {
+        const esc = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        return new RegExp(`\\b${esc}\\b`, "i").test(hay);
+      });
+    }
 
     function renderFeed() {
       if (isLoadingFeed && allItems.length === 0) {
@@ -1950,16 +1963,10 @@
         const t = (item.title || "").toLowerCase();
         const c = (item.company?.name || "").toLowerCase();
         const city = (item.city?.name || "").toLowerCase();
-        const desc = (item.description || "").toLowerCase();
         const skills = (item.detail_cache?.skills || []).join(" ").toLowerCase();
-        const cats = (item.detail_cache?.categories || []).join(" ").toLowerCase();
-        const hay = `${t} ${desc} ${skills} ${cats}`;
 
         if (q && !t.includes(q) && !c.includes(q) && !city.includes(q) && !skills.includes(q)) return false;
-        if (branch !== "ALL") {
-          const kws = BRANCH_KEYWORDS[branch] || [];
-          if (!kws.some((k) => hay.includes(k))) return false;
-        }
+        if (!matchesBranch(item, branch)) return false;
         if (selectedType !== "ALL" && item.type !== selectedType) return false;
         if (selectedMode !== "ALL" && item.work_mode !== selectedMode) return false;
         if (minStipend > 0 && parseStipend(item.stipend) < minStipend) return false;
@@ -2170,7 +2177,14 @@
             if (!knownIds.has(item.id) && !item.is_initial_seed) {
               showToast(`NEW Drop: ${item.title}`);
               if (Notification.permission === "granted") {
-                const body = `${item.company?.name || "Company"} • ${item.work_mode || ""}`;
+                const sNum = parseStipend(item.stipend);
+                const fNum = parseStipend(item.fee);
+                const payStr = item.type === "Paid" && fNum > 0
+                  ? `Paid (Fee Rs. ${fNum.toLocaleString("en-IN")})`
+                  : sNum > 0
+                    ? `Stipend Rs. ${sNum.toLocaleString("en-IN")}/mo`
+                    : (item.type === "Free" ? "Free (No Stipend)" : (item.type || ""));
+                const body = [item.company?.name || "Company", payStr, item.duration || "", item.work_mode || ""].filter(Boolean).join(" - ");
                 if (swRegistration) {
                   swRegistration.showNotification(`New VTU Internship: ${item.title}`, {
                     body,
