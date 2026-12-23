@@ -650,8 +650,13 @@ class AppHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/backfill":
+            admin_secret = os.environ.get("ADMIN_SECRET", "").strip()
+            provided = (self.headers.get("X-Admin-Secret") or "").strip()
+            if not admin_secret or provided != admin_secret:
+                self.send_json(HTTPStatus.FORBIDDEN, {"error": "Admin access required"})
+                return
             threading.Thread(target=backfill_all_pages, daemon=True).start()
-            self.send_json(HTTPStatus.OK, {"ok": True, "message": "Full Stipend + Free backfill started in background"})
+            self.send_json(HTTPStatus.OK, {"ok": True, "message": "Full backfill started in background"})
             return
 
         if path == "/api/push/subscribe":

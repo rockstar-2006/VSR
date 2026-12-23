@@ -1200,10 +1200,6 @@
             <button id="installBtn2" class="btn">Install</button>
           </div>
           <div class="boxed-row">
-            <span>Sync All Pages (All Types)</span>
-            <button id="backfillBtn" class="btn btn-yellow">Sync All</button>
-          </div>
-          <div class="boxed-row">
             <span>Replay Welcome Setup</span>
             <button id="replayOnboardBtn" class="btn">Replay →</button>
           </div>
@@ -1547,8 +1543,8 @@
       const toggle = document.getElementById("quickToggle");
       const quickSub = document.getElementById("quickPushSub");
       document.getElementById("subCountText").textContent = pushConfig.enabled
-        ? `${pushConfig.subscriberCount || 0} device(s) subscribed`
-        : "Install pywebpush for background push";
+        ? (Notification.permission === "granted" && currentSubscription ? "Active on this device" : "Instant background alerts")
+        : "Push unavailable on server";
 
       const isActive = Notification.permission === "granted" && !!currentSubscription;
       toggle.classList.toggle("on", isActive);
@@ -2035,18 +2031,6 @@
         btn.classList.toggle("active", quickFresh);
       }
       renderFeed();
-    });
-
-    document.getElementById("backfillBtn").addEventListener("click", async () => {
-      const btn = document.getElementById("backfillBtn");
-      btn.disabled = true;
-      btn.textContent = "Syncing...";
-      try {
-        await fetch("/api/backfill", { method: "POST" });
-        showToast("Full Stipend + Free sync started! Refresh in ~10s.");
-      } finally {
-        setTimeout(() => { btn.disabled = false; btn.textContent = "Sync All"; }, 4000);
-      }
     });
 
     ["searchInput", "branchFilter", "minStipendFilter", "sortFilter"].forEach((id) => {
