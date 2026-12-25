@@ -1143,6 +1143,7 @@
             <button type="button" class="chip" data-mode="Hybrid">Hybrid</button>
             <button type="button" class="chip" data-mode="Onsite">Onsite</button>
             <button type="button" class="chip" data-quick="fresh">Live New Only</button>
+            <button type="button" class="chip" data-quick="open">Open Only</button>
           </div>
           <div id="countText" class="mono" style="font-size:0.78rem; font-weight:700;">0 shown</div>
         </div>
@@ -1187,6 +1188,15 @@
               <option value="10000">₹10,000+ / mo</option>
             </select>
           </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-top:2px;">
+            <span style="font-size:0.78rem; font-weight:700;">Notification Alert Filter</span>
+            <span class="pill pill-lime">NEW</span>
+          </div>
+          <select id="profAlertTypes" class="nb-select">
+            <option value="ALL">Alerts: All Internship Types</option>
+            <option value="STIPEND">Alerts: Stipend Only</option>
+            <option value="STIPEND_FREE">Alerts: Stipend + Free Only</option>
+          </select>
           <button type="submit" class="btn btn-lime">Save Profile</button>
         </form>
 
@@ -1205,6 +1215,10 @@
           <div class="boxed-row">
             <span>Install as App</span>
             <button id="installBtn2" class="btn">Install</button>
+          </div>
+          <div class="boxed-row">
+            <span>What's New in VSR <span class="pill pill-lime" style="margin-left:6px;">NEW</span></span>
+            <button id="showWhatsNewBtn" class="btn btn-lavender">View →</button>
           </div>
           <div class="boxed-row">
             <span>Replay Welcome Setup</span>
@@ -1240,6 +1254,37 @@
     </button>
   </nav>
 
+  <!-- What's New Update Popup -->
+  <div id="whatsNewBackdrop" class="modal-backdrop hidden">
+    <div class="modal" style="max-width:450px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+        <div>
+          <span class="pill pill-lime">NEW UPDATE</span>
+          <h2 style="font-size:1.2rem; font-weight:800; margin-top:6px;">What's New in VSR</h2>
+        </div>
+        <button id="whatsNewCloseBtn" class="btn">✕</button>
+      </div>
+      <div class="boxed-list">
+        <div class="boxed-row" style="flex-direction:column; align-items:flex-start; gap:3px;">
+          <div>1. Custom Notification Filter</div>
+          <div class="boxed-sub">Choose Stipend Only, Stipend + Free, or All Types in Settings so you only get alerts you want.</div>
+        </div>
+        <div class="boxed-row" style="flex-direction:column; align-items:flex-start; gap:3px;">
+          <div>2. Open Only Filter + Closing Soon Badges</div>
+          <div class="boxed-sub">Hide expired &amp; Under Scrutiny roles in 1 tap, and spot Saved roles closing within 48 hours.</div>
+        </div>
+        <div class="boxed-row" style="flex-direction:column; align-items:flex-start; gap:3px;">
+          <div>3. 1-Tap Share to WhatsApp</div>
+          <div class="boxed-sub">Share any internship cleanly with classmates using the Share button on any card.</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button id="whatsNewSettingsBtn" class="btn btn-lavender" style="flex:1;">Alert Settings</button>
+        <button id="whatsNewOkBtn" class="btn btn-lime" style="flex:1;">Got It →</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Detail Modal -->
   <div id="modalBackdrop" class="modal-backdrop hidden">
     <div class="modal">
@@ -1273,6 +1318,7 @@
     let selectedMode = localStorage.getItem("vtu_pref_mode") || "ALL";
     let selectedType = "ALL";
     let quickFresh = false;
+    let quickOpenOnly = false;
     let swipeHistory = [];
 
     let swRegistration = null;
@@ -1343,6 +1389,14 @@
     function isDeadlineExpired(deadline) {
       if (!deadline || !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return false;
       return getTodayIst() > deadline;
+    }
+
+    function isClosingSoon(deadline) {
+      if (!deadline || !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return false;
+      const todayMs = Date.parse(getTodayIst());
+      const deadMs = Date.parse(deadline);
+      const days = Math.round((deadMs - todayMs) / 86400000);
+      return days >= 0 && days <= 2;
     }
 
     function toIstDate(isoStr) {
@@ -1881,6 +1935,7 @@
       const closed = item.detail_cache?.is_closed_or_removed === true;
       const isScrutiny = item.company?.is_under_scrutiny === true;
       const isExpired = isDeadlineExpired(item.deadline);
+      const closingSoon = !isExpired && isClosingSoon(item.deadline);
       const notAvailable = closed || isScrutiny || isExpired;
       const stipendNum = parseStipend(item.stipend);
       const feeNum = parseStipend(item.fee);
@@ -1898,6 +1953,7 @@
             <div style="display:flex; flex-wrap:wrap; gap:5px;">
               <span class="pill ${closed ? "pill-coral" : age.cls}">${closed ? "Closed" : escapeHtml(age.text)}</span>
               ${isExpired ? `<span class="pill pill-coral">Deadline Passed</span>` : ""}
+              ${closingSoon ? `<span class="pill pill-yellow">Closing Soon</span>` : ""}
               ${isScrutiny ? `<span class="pill pill-coral">Under Scrutiny</span>` : ""}
               ${item.is_job_offer ? `<span class="pill pill-lavender">Job Offer</span>` : ""}
               ${isApplied ? `<span class="pill pill-yellow">Applied</span>` : ""}
@@ -1905,7 +1961,7 @@
             <div style="display:flex; gap:4px;">
               <button type="button" class="btn save-btn" style="padding:4px 8px; font-size:0.74rem; ${isSaved ? "background:var(--lime);" : ""}" data-id="${item.id}">${isSaved ? "★" : "☆"}</button>
               <button type="button" class="btn applied-btn" style="padding:4px 8px; font-size:0.74rem; ${isApplied ? "background:var(--yellow);" : ""}" data-id="${item.id}">✓</button>
-              <button type="button" class="btn copy-btn" style="padding:4px 8px; font-size:0.74rem;" data-slug="${escapeHtml(item.slug)}">Link</button>
+              <button type="button" class="btn share-btn" style="padding:4px 8px; font-size:0.74rem;" data-id="${item.id}">Share</button>
             </div>
           </div>
 
@@ -1979,6 +2035,7 @@
         if (selectedMode !== "ALL" && item.work_mode !== selectedMode) return false;
         if (minStipend > 0 && parseStipend(item.stipend) < minStipend) return false;
         if (quickFresh && item.is_initial_seed) return false;
+        if (quickOpenOnly && (item.company?.is_under_scrutiny || isDeadlineExpired(item.deadline) || item.detail_cache?.is_closed_or_removed === true)) return false;
         return true;
       });
 
@@ -2037,6 +2094,9 @@
       } else if (btn.dataset.quick === "fresh") {
         quickFresh = !quickFresh;
         btn.classList.toggle("active", quickFresh);
+      } else if (btn.dataset.quick === "open") {
+        quickOpenOnly = !quickOpenOnly;
+        btn.classList.toggle("active", quickOpenOnly);
       }
       renderFeed();
     });
@@ -2071,10 +2131,22 @@
         return;
       }
 
-      const copyBtn = e.target.closest(".copy-btn");
-      if (copyBtn) {
-        const url = `https://vtu.internyet.in/internships/${copyBtn.dataset.slug}`;
-        try { await navigator.clipboard.writeText(url); showToast("Link copied!"); }
+      const shareBtn = e.target.closest(".share-btn");
+      if (shareBtn) {
+        const id = Number(shareBtn.dataset.id);
+        const item = allItems.find((x) => x.id === id);
+        if (!item) return;
+        const url = `https://vtu.internyet.in/internships/${item.slug}`;
+        const sNum = parseStipend(item.stipend);
+        const fNum = parseStipend(item.fee);
+        const pay = item.type === "Paid" && fNum > 0
+          ? `Fee ₹${fNum.toLocaleString("en-IN")}`
+          : sNum > 0 ? `₹${sNum.toLocaleString("en-IN")}/mo` : (item.type === "Free" ? "Free" : "");
+        const shareText = `${item.title} at ${item.company?.name || "Company"} (${pay} • ${item.work_mode || ""} • Apply by ${item.deadline || "N/A"})\n${url}`;
+        if (navigator.share) {
+          try { await navigator.share({ title: item.title, text: shareText, url }); return; } catch (_) {}
+        }
+        try { await navigator.clipboard.writeText(shareText); showToast("Internship details copied to share!"); }
         catch (_) { showToast(url); }
         return;
       }
@@ -2293,6 +2365,26 @@
       return otpInputs.map((i) => i.value).join("");
     }
 
+    function maybeShowWhatsNew() {
+      if (localStorage.getItem("vsr_whats_new_v3") === "1") return;
+      const box = document.getElementById("whatsNewBackdrop");
+      if (box) box.classList.remove("hidden");
+    }
+
+    function closeWhatsNew() {
+      localStorage.setItem("vsr_whats_new_v3", "1");
+      document.getElementById("whatsNewBackdrop").classList.add("hidden");
+    }
+    document.getElementById("whatsNewCloseBtn").addEventListener("click", closeWhatsNew);
+    document.getElementById("whatsNewOkBtn").addEventListener("click", closeWhatsNew);
+    document.getElementById("showWhatsNewBtn").addEventListener("click", () => {
+      document.getElementById("whatsNewBackdrop").classList.remove("hidden");
+    });
+    document.getElementById("whatsNewSettingsBtn").addEventListener("click", () => {
+      closeWhatsNew();
+      window.switchView("settings");
+    });
+
     function setGateVisible(showGate) {
       document.getElementById("landingGate").classList.toggle("hidden", !showGate);
       document.getElementById("appTopbar").classList.toggle("hidden", showGate);
@@ -2300,6 +2392,7 @@
       document.getElementById("appBottomNav").classList.toggle("hidden", showGate);
       if (!showGate) {
         requestAnimationFrame(() => positionNavIndicators(false));
+        setTimeout(maybeShowWhatsNew, 450);
       }
     }
 
@@ -2368,6 +2461,7 @@
         document.getElementById("profBranch").value = currentUser.branch || "";
         document.getElementById("profMode").value = currentUser.preferred_mode || "ALL";
         document.getElementById("profStipend").value = String(currentUser.min_stipend || 0);
+        document.getElementById("profAlertTypes").value = currentUser.alert_types || "ALL";
       } else {
         authBtn.textContent = "Sign In";
         logoutBtn.classList.add("hidden");
@@ -2617,6 +2711,7 @@
           branch: document.getElementById("profBranch").value.trim(),
           preferred_mode: document.getElementById("profMode").value,
           min_stipend: Number(document.getElementById("profStipend").value || 0),
+          alert_types: document.getElementById("profAlertTypes").value,
         }),
       });
       const data = await res.json();

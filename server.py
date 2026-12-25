@@ -273,6 +273,11 @@ def broadcast_push(item: dict[str, Any]) -> None:
     }
 
     for sub in subs:
+        pref = sub.get("alert_types", "ALL")
+        if pref == "STIPEND" and itype != "Stipend":
+            continue
+        if pref == "STIPEND_FREE" and itype not in ("Stipend", "Free"):
+            continue
         ok, reason = send_push_payload(sub, payload)
         if not ok and reason == "expired":
             db.delete_push_subscription(sub["endpoint"])
@@ -419,6 +424,7 @@ def serialize_user(u: dict[str, Any]) -> dict[str, Any]:
         "branch": u.get("branch") or "",
         "preferred_mode": u.get("preferred_mode") or "ALL",
         "min_stipend": int(u.get("min_stipend") or 0),
+        "alert_types": u.get("alert_types") or "ALL",
     }
 
 
@@ -733,6 +739,7 @@ class AppHandler(BaseHTTPRequestHandler):
                     str(body.get("branch") or "")[:80],
                     str(body.get("preferred_mode") or "ALL")[:20],
                     int(body.get("min_stipend") or 0),
+                    str(body.get("alert_types") or "ALL")[:40],
                 )
                 self.send_json(HTTPStatus.OK, {"ok": True, "user": serialize_user(updated) if updated else None})
             except Exception as exc:

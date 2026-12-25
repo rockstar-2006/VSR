@@ -155,6 +155,7 @@ def init_schema() -> str:
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
             """,
+            "ALTER TABLE users ADD COLUMN IF NOT EXISTS alert_types VARCHAR(40) DEFAULT 'ALL'",
             "ALTER TABLE users ENABLE ROW LEVEL SECURITY",
             "ALTER TABLE otp_codes ENABLE ROW LEVEL SECURITY",
             "ALTER TABLE internships ENABLE ROW LEVEL SECURITY",
@@ -226,6 +227,9 @@ def init_schema() -> str:
     with _db_lock, _sqlite_conn() as conn:
         for s in stmts:
             conn.execute(s)
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(users)").fetchall()]
+        if "alert_types" not in cols:
+            conn.execute("ALTER TABLE users ADD COLUMN alert_types TEXT DEFAULT 'ALL'")
         conn.commit()
     return "sqlite"
 
@@ -372,18 +376,21 @@ def update_user_profile(
     branch: str,
     preferred_mode: str,
     min_stipend: int,
+    alert_types: str = "ALL",
 ) -> dict[str, Any] | None:
     now = utc_now_iso()
+    if alert_types not in ("ALL", "STIPEND", "STIPEND_FREE"):
+        alert_types = "ALL"
     if is_postgres():
         with _pg_conn() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 UPDATE users
-                SET name = %s, usn = %s, branch = %s, preferred_mode = %s, min_stipend = %s, updated_at = NOW()
+                SET name = %s, usn = %s, branch = %s, preferred_mode = %s, min_stipend = %s, alert_types = %s, updated_at = NOW()
                 WHERE id = %s
                 RETURNING *
                 """,
-                (name, usn, branch, preferred_mode, min_stipend, user_id),
+                (name, usn, branch, preferred_mode, min_stipend, alert_types, user_id),
             )
             row = cur.fetchone()
             conn.commit()
@@ -392,10 +399,10 @@ def update_user_profile(
         conn.execute(
             """
             UPDATE users
-            SET name = ?, usn = ?, branch = ?, preferred_mode = ?, min_stipend = ?, updated_at = ?
+            SET name = ?, usn = ?, branch = ?, preferred_mode = ?, min_stipend = ?, alert_types = ?, updated_at = ?
             WHERE id = ?
             """,
-            (name, usn, branch, preferred_mode, min_stipend, now, user_id),
+            (name, usn, branch, preferred_mode, min_stipend, alert_types, now, user_id),
         )
         row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
         conn.commit()
@@ -632,12 +639,31 @@ def save_push_subscription(endpoint: str, p256dh: str, auth: str, user_id: int |
 def get_all_push_subscriptions() -> list[dict[str, Any]]:
     if is_postgres():
         with _pg_conn() as conn, conn.cursor() as cur:
-            cur.execute("SELECT endpoint, p256dh, auth FROM push_subscriptions")
+            cur.execute(
+                """
+                SELECT ps.endpoint, ps.p256dh, ps.auth, COALESCE(u.alert_types, 'ALL') AS alert_types
+                FROM push_subscriptions ps
+                LEFT JOIN users u ON ps.user_id = u.id
+                """
+            )
             rows = cur.fetchall()
     else:
         with _db_lock, _sqlite_conn() as conn:
-            rows = conn.execute("SELECT endpoint, p256dh, auth FROM push_subscriptions").fetchall()
-    return [{"endpoint": r["endpoint"], "keys": {"p256dh": r["p256dh"], "auth": r["auth"]}} for r in rows]
+            rows = conn.execute(
+                """
+                SELECT ps.endpoint, ps.p256dh, ps.auth, COALESCE(u.alert_types, 'ALL') AS alert_types
+                FROM push_subscriptions ps
+                LEFT JOIN users u ON ps.user_id = u.id
+                """
+            ).fetchall()
+    return [
+        {
+            "endpoint": r["endpoint"],
+            "keys": {"p256dh": r["p256dh"], "auth": r["auth"]},
+            "alert_types": r["alert_types"] or "ALL",
+        }
+        for r in rows
+    ]
 
 
 def get_push_subscription_count() -> int:
